@@ -58,6 +58,21 @@ class Repositorio(
         sesion.guardarSesion(r.token, r.usuario)
     }
 
+    /** Pide un código de 6 números por email (el servidor responde igual exista o no la cuenta). */
+    suspend fun recuperarPassword(email: String) {
+        api.post("auth/recuperar", RecuperarPedido(email.trim()), RecuperarPedido.serializer(), OkRespuesta.serializer(), autenticado = false)
+    }
+
+    suspend fun confirmarRecuperacion(email: String, codigo: String, nueva: String) {
+        api.post(
+            "auth/recuperar/confirmar",
+            RecuperarConfirmarPedido(email.trim(), codigo, nueva),
+            RecuperarConfirmarPedido.serializer(),
+            OkRespuesta.serializer(),
+            autenticado = false,
+        )
+    }
+
     suspend fun refrescarUsuario(): Usuario {
         val u = api.get("auth/yo", YoRespuesta.serializer()).usuario
         sesion.actualizarUsuario(u)

@@ -48,6 +48,7 @@ import androidx.navigation.navArgument
 import com.jujuypass.turista.R
 import com.jujuypass.turista.ui.auth.BienvenidaScreen
 import com.jujuypass.turista.ui.auth.LoginScreen
+import com.jujuypass.turista.ui.auth.RecuperarScreen
 import com.jujuypass.turista.ui.auth.RegistroScreen
 import com.jujuypass.turista.ui.auth.ServidorScreen
 import com.jujuypass.turista.ui.beneficios.BeneficiosScreen
@@ -81,6 +82,8 @@ private object Rutas {
     const val LOGIN = "login"
     const val REGISTRO = "registro"
     const val SERVIDOR = "servidor"
+    const val RECUPERAR = "recuperar?email={email}"
+    fun recuperar(email: String) = "recuperar?email=" + android.net.Uri.encode(email)
     const val MISIONES = "misiones"
     const val MAPA = "mapa"
     const val BENEFICIOS = "beneficios"
@@ -108,6 +111,13 @@ private fun NavegacionAuth() {
             LoginScreen(
                 onRegistrarse = { nav.navigate(Rutas.REGISTRO) { popUpTo(Rutas.LOGIN) { inclusive = true } } },
                 onServidor = { nav.navigate(Rutas.SERVIDOR) },
+                onOlvide = { email -> nav.navigate(Rutas.recuperar(email)) },
+            )
+        }
+        composable(Rutas.RECUPERAR, arguments = listOf(navArgument("email") { type = NavType.StringType; defaultValue = "" })) { e ->
+            RecuperarScreen(
+                emailInicial = e.arguments?.getString("email").orEmpty(),
+                onVolverLogin = { if (!nav.popBackStack(Rutas.LOGIN, inclusive = false)) nav.navigate(Rutas.LOGIN) },
             )
         }
         composable(Rutas.REGISTRO) {

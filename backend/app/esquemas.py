@@ -47,6 +47,26 @@ class RegistroEntrada(Entrada):
         return _validar_email(v)
 
 
+class RecuperarEntrada(Entrada):
+    email: str
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v: str) -> str:
+        return _validar_email(v)
+
+
+class RecuperarConfirmarEntrada(Entrada):
+    email: str
+    codigo: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^\d{6}$")]
+    nueva: Password
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v: str) -> str:
+        return _validar_email(v)
+
+
 class LoginEntrada(Entrada):
     email: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=254)]
     password: Annotated[str, StringConstraints(min_length=1, max_length=128)]

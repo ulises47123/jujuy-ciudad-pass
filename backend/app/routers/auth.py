@@ -1,20 +1,29 @@
-"""/api/v1/auth: registro, login, logout, yo, cambiar-password."""
+"""/api/v1/auth: registro, login, logout, yo, cambiar-password y recuperar contraseña por email."""
 from __future__ import annotations
 
+import hashlib
 import logging
+import secrets
+from datetime import timedelta
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import serializar, tiempo
+from .. import correo, serializar, tiempo
 from ..antitrampa import registrar_alerta
 from ..config import obtener_config
 from ..db import escritura, obtener_db
 from ..errores import ErrorAPI, demasiados_intentos
-from ..esquemas import CambiarPasswordEntrada, LoginEntrada, RegistroEntrada
-from ..modelos import Dispositivo, IntentoLogin, Sesion, Usuario
+from ..esquemas import (
+    CambiarPasswordEntrada,
+    LoginEntrada,
+    RecuperarConfirmarEntrada,
+    RecuperarEntrada,
+    RegistroEntrada,
+)
+from ..modelos import Dispositivo, IntentoLogin, RecuperacionPassword, Sesion, Usuario
 from ..rate_limit import limitadores
 from ..seguridad import (
     Autenticado,
@@ -164,4 +173,83 @@ def cambiar_password(datos: CambiarPasswordEntrada, auth: Autenticado = Depends(
         u = db.get(Usuario, auth.usuario.id)
         u.password_hash = nuevo_hash
         revocar_sesiones(db, u.id, excepto_id=auth.sesion_id)
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------ recuperar contraseña
+
+MENSAJE_RECUPERAR = ("Si el email está registrado, te enviamos un código de 6 números. "
+                     "Revisá tu correo (y la carpeta de spam).")
+
+
+def _hash_codigo(usuario_id: int, codigo: str) -> str:
+    return hashlib.sha256(f"{usuario_id}:{codigo}".encode()).hexdigest()
+
+
+def _codigo_invalido(datos: dict | None = None) -> ErrorAPI:
+    return ErrorAPI(400, "CODIGO_INVALIDO", "El código no es correcto o ya venció. Revisalo o pedí uno nuevo.", datos)
+
+
+@router.post("/recuperar")
+def recuperar(datos: RecuperarEntrada, request: Request, tareas: BackgroundTasks, db: Session = Depends(obtener_db)):
+    """Pide un código por email. Responde lo mismo exista o no la cuenta (no revela qué emails están registrados)."""
+    cfg = obtener_config()
+    if not cfg.correo_habilitado:
+        raise ErrorAPI(503, "RECUPERACION_NO_DISPONIBLE",
+                       "Por ahora no podemos enviar emails. Pedile a la administración que te genere una contraseña temporal.")
+    lims = limitadores()
+    ip = ip_cliente(request)
+    espera = lims.recuperacion.bloqueado(datos.email) or lims.recuperacion_ip.bloqueado(ip)
+    if espera:
+        raise demasiados_intentos(espera, "Ya pediste varios códigos. Esperá un rato y probá de nuevo.")
+    lims.recuperacion.registrar(datos.email)
+    lims.recuperacion_ip.registrar(ip)
+
+    u = db.execute(select(Usuario).where(Usuario.email == datos.email)).scalar_one_or_none()
+    if u is not None and not u.bloqueado:
+        codigo = f"{secrets.randbelow(1_000_000):06d}"
+        with escritura(db):
+            # Un solo código vigente por usuario: los anteriores dejan de valer.
+            for r in db.execute(select(RecuperacionPassword).where(
+                    RecuperacionPassword.usuario_id == u.id, RecuperacionPassword.usado.is_(False))).scalars():
+                r.usado = True
+            db.add(RecuperacionPassword(
+                usuario_id=u.id, codigo_hash=_hash_codigo(u.id, codigo),
+                vence_en=tiempo.ahora() + timedelta(minutes=cfg.recuperacion_duracion_min),
+                intentos=0, usado=False, creado_en=tiempo.ahora()))
+        tareas.add_task(correo.enviar_codigo, cfg, u.email, u.nombre, codigo)
+        log.info("Código de recuperación generado para usuario id=%s", u.id)
+    return {"ok": True, "mensaje": MENSAJE_RECUPERAR}
+
+
+@router.post("/recuperar/confirmar")
+def recuperar_confirmar(datos: RecuperarConfirmarEntrada, db: Session = Depends(obtener_db)):
+    """Valida el código y fija la contraseña nueva. Cierra todas las sesiones abiertas de esa cuenta."""
+    cfg = obtener_config()
+    u = db.execute(select(Usuario).where(Usuario.email == datos.email)).scalar_one_or_none()
+    if u is None or u.bloqueado:
+        raise _codigo_invalido()
+    r = db.execute(
+        select(RecuperacionPassword).where(
+            RecuperacionPassword.usuario_id == u.id, RecuperacionPassword.usado.is_(False),
+            RecuperacionPassword.vence_en > tiempo.ahora())
+        .order_by(RecuperacionPassword.id.desc()).limit(1)
+    ).scalar_one_or_none()
+    if r is None:
+        raise _codigo_invalido()
+
+    if not secrets.compare_digest(r.codigo_hash, _hash_codigo(u.id, datos.codigo)):
+        with escritura(db):
+            r.intentos += 1
+            restantes = max(0, cfg.recuperacion_max_intentos - r.intentos)
+            if restantes == 0:
+                r.usado = True  # demasiados intentos: hay que pedir otro código
+        raise _codigo_invalido({"intentos_restantes": restantes})
+
+    nuevo_hash = hashear_password(datos.nueva)
+    with escritura(db):
+        r.usado = True
+        u.password_hash = nuevo_hash
+        revocar_sesiones(db, u.id)
+    log.info("Contraseña restablecida por email para usuario id=%s", u.id)
     return {"ok": True}

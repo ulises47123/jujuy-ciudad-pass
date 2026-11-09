@@ -436,9 +436,15 @@ ajustar_nginx_conf() {
 # instalar_conf_nginx ARCHIVO_GENERADO: lo copia, prueba con nginx -t y recarga.
 # Si nginx -t falla, vuelve a la configuración anterior.
 instalar_conf_nginx() {
-    local generado=$1 destino respaldo
+    local generado=$1 destino respaldo usuario_nginx
     destino="$(dir_conf_nginx)/jujuy-pass.conf"
     respaldo="$destino.anterior"
+    # Caché de mapas (proxy_cache_path en la conf): nginx solo crea el último nivel de la ruta.
+    usuario_nginx=$(awk '$1 == "user" {gsub(";", "", $2); print $2; exit}' /etc/nginx/nginx.conf 2>/dev/null || true)
+    mkdir -p /var/cache/nginx/jcp-mapas
+    if [ -n "$usuario_nginx" ] && id "$usuario_nginx" >/dev/null 2>&1; then
+        chown "$usuario_nginx" /var/cache/nginx/jcp-mapas
+    fi
     [ -f "$destino" ] && cp -p "$destino" "$respaldo"
     install -m 644 "$generado" "$destino"
     if ! nginx -t 2>/tmp/jujuy-pass-nginx-t.log; then

@@ -214,6 +214,27 @@ web con ese email y contraseña. Desde el panel, el admin crea los usuarios de n
 
 ---
 
+## 5 bis. Activar "¿Olvidaste tu contraseña?" (envío de emails)
+
+La recuperación de contraseña manda un código por email. Necesita una cuenta de correo que envíe los mensajes.
+Con Gmail:
+
+1. En la cuenta de Gmail que va a enviar, activá la **verificación en 2 pasos** (myaccount.google.com → Seguridad).
+2. Entrá a **myaccount.google.com/apppasswords**, creá una contraseña de aplicación llamada "Jujuy Pass" y copiá
+   las 16 letras (sin espacios).
+3. En el servidor, agregá al final de `/etc/jujuy-pass/jujuy-pass.env`:
+   ```
+   JCP_SMTP_HOST=smtp.gmail.com
+   JCP_SMTP_PUERTO=587
+   JCP_SMTP_USUARIO=tu-cuenta@gmail.com
+   JCP_SMTP_PASSWORD=las16letras
+   JCP_SMTP_REMITENTE=tu-cuenta@gmail.com
+   ```
+4. Reiniciá el servicio: `sudo systemctl restart jujuy-pass`.
+
+Sin esta configuración, "¿Olvidaste tu contraseña?" avisa que hay que pedirle a la administración una contraseña
+temporal (Panel admin → Usuarios → Resetear contraseña).
+
 ## 6. Publicar la APK de turistas
 
 1. Copiá la APK al servidor (en tu PC, PowerShell):

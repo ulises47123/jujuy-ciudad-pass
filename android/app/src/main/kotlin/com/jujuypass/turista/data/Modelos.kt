@@ -168,6 +168,12 @@ data class RegistroPedido(
 )
 
 @Serializable
+data class RecuperarPedido(val email: String)
+
+@Serializable
+data class RecuperarConfirmarPedido(val email: String, val codigo: String, val nueva: String)
+
+@Serializable
 data class SesionRespuesta(val token: String, val usuario: Usuario)
 
 @Serializable

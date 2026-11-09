@@ -43,7 +43,8 @@ class EncabezadosSeguridad:
             if mensaje["type"] == "http.response.start":
                 headers = list(mensaje.get("headers", []))
                 headers.append((b"x-content-type-options", b"nosniff"))
-                headers.append((b"referrer-policy", b"same-origin"))
+                # Igual que nginx: OpenStreetMap bloquea los mosaicos pedidos sin Referer.
+                headers.append((b"referrer-policy", b"strict-origin-when-cross-origin"))
                 headers.append((b"x-frame-options", b"DENY"))
                 if es_api:
                     headers.append((b"cache-control", b"no-store"))

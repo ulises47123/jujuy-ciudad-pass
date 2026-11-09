@@ -77,10 +77,14 @@ class LimitadorVentana:
 
 
 class Limitadores:
-    def __init__(self, login: LimitadorVentana, cupones: LimitadorVentana, registro: LimitadorVentana) -> None:
+    def __init__(self, login: LimitadorVentana, cupones: LimitadorVentana, registro: LimitadorVentana,
+                 recuperacion: LimitadorVentana | None = None, recuperacion_ip: LimitadorVentana | None = None) -> None:
         self.login = login
         self.cupones = cupones
         self.registro = registro
+        # Pedidos de código: por email (pocos por hora) y por IP (para frenar barridos de emails).
+        self.recuperacion = recuperacion or LimitadorVentana(3, 3600)
+        self.recuperacion_ip = recuperacion_ip or LimitadorVentana(20, 3600)
 
 
 _limitadores: Limitadores | None = None
@@ -92,6 +96,8 @@ def configurar_limitadores(cfg) -> Limitadores:
         login=LimitadorVentana(cfg.login_max_fallos, cfg.login_ventana_s),
         cupones=LimitadorVentana(cfg.cupon_max_fallos, cfg.cupon_ventana_s),
         registro=LimitadorVentana(cfg.registro_max_hora, 3600),
+        recuperacion=LimitadorVentana(cfg.recuperacion_max_hora, 3600),
+        recuperacion_ip=LimitadorVentana(20, 3600),
     )
     return _limitadores
 

@@ -113,6 +113,29 @@ function renderEstadisticas(main) {
 
 /* ================================================================ Lugares */
 
+// En producción nginx sirve los mapas y el buscador desde nuestro dominio (ver deploy/nginx): así funcionan
+// aunque el navegador recorte el Referer (Brave, modos de privacidad), que OpenStreetMap responde con
+// "Access blocked". En desarrollo (uvicorn sirviendo la web) se usan directo los servidores de OSM.
+const EN_DESARROLLO = ['localhost', '127.0.0.1'].includes(location.hostname) || location.port === '8000';
+const URL_TILES = EN_DESARROLLO ? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' : '/mapa/tiles/{z}/{x}/{y}.png';
+const URL_BUSCAR = EN_DESARROLLO ? 'https://nominatim.openstreetmap.org/search' : '/mapa/buscar';
+
+async function buscarDireccion(q) {
+  const params = new URLSearchParams({
+    q: /jujuy/i.test(q) ? q : `${q}, San Salvador de Jujuy`,
+    format: 'jsonv2', limit: '5', countrycodes: 'ar', 'accept-language': 'es', addressdetails: '1',
+  });
+  const r = await fetch(`${URL_BUSCAR}?${params}`, { headers: { Accept: 'application/json' } });
+  if (!r.ok) { const e = new Error('búsqueda'); e.status = r.status; throw e; }
+  return r.json();
+}
+
+function textoDireccion(r) {
+  const a = r.address || {};
+  const calle = [a.road, a.house_number].filter(Boolean).join(' ');
+  return (calle || r.name || r.display_name.split(',')[0]).slice(0, 200);
+}
+
 let promesaLeaflet = null;
 function cargarLeaflet() {
   if (window.L) return Promise.resolve(window.L);
@@ -211,25 +234,32 @@ function renderLugares(main) {
   function formLugar(l) {
     const nuevo = !l;
     const idLista = nuevoId('cats');
-    const cLat = campo({ etiqueta: 'Latitud', nombre: 'latitud', tipo: 'number', requerido: true, valor: l?.latitud, atributos: { min: -90, max: 90, step: 'any', inputmode: 'decimal' } });
-    const cLon = campo({ etiqueta: 'Longitud', nombre: 'longitud', tipo: 'number', requerido: true, valor: l?.longitud, atributos: { min: -180, max: 180, step: 'any', inputmode: 'decimal' } });
+    // Las coordenadas se guardan ocultas: el admin marca el punto en el mapa (o busca la dirección).
+    const inLat = h('input', { type: 'hidden', name: 'latitud', value: l?.latitud ?? '' });
+    const inLon = h('input', { type: 'hidden', name: 'longitud', value: l?.longitud ?? '' });
     const cRadio = campo({ etiqueta: 'Radio de validación (m)', nombre: 'radio_m', tipo: 'number', requerido: true, valor: l?.radio_m ?? 100, ayuda: 'Entre 20 y 1000 metros. El turista tiene que estar dentro del círculo.', atributos: { min: 20, max: 1000, step: 1, inputmode: 'numeric' } });
-    const divMapa = h('div', { class: 'mapa', 'aria-label': 'Mapa para ubicar el lugar. Hacé clic para marcar el punto, o escribí la latitud y la longitud.' });
+    const cDireccion = campo({ etiqueta: 'Dirección', nombre: 'direccion', requerido: true, valor: l?.direccion, atributos: { maxlength: 200, autocomplete: 'off' } });
+    const divMapa = h('div', { class: 'mapa', 'aria-label': 'Mapa para ubicar el lugar. Tocá el mapa para marcar el punto.' });
     const estadoMapa = h('p', { class: 'ayuda', 'aria-live': 'polite' }, 'Cargando el mapa…');
-    const datos = {};
+    const inBuscar = h('input', { type: 'search', id: nuevoId('buscar-dir'), placeholder: 'Ej.: Belgrano 450', autocomplete: 'off', 'aria-label': 'Buscar una dirección o un lugar' });
+    const bBuscar = boton('Buscar', { icono: 'buscar' });
+    const bMiUbicacion = boton('Usar mi ubicación', { icono: 'pin' });
+    const resultados = h('ul', { class: 'lista-resultados', hidden: true });
 
     const campos = [
       nuevo ? h('div', { class: 'aviso aviso-info' }, icono('info'), h('div', {}, 'El lugar se crea inactivo. Después cargale al menos una pregunta de trivia y activalo.')) : null,
       campo({ etiqueta: 'Nombre', nombre: 'nombre', requerido: true, valor: l?.nombre, atributos: { minlength: 3, maxlength: 80, autocomplete: 'off' } }),
       h('div', { class: 'campos-2' },
         campo({ etiqueta: 'Categoría', nombre: 'categoria', requerido: true, valor: l?.categoria, ayuda: 'Elegí una sugerida o escribí otra.', atributos: { list: idLista, maxlength: 60, autocomplete: 'off' } }),
-        campo({ etiqueta: 'Dirección', nombre: 'direccion', requerido: true, valor: l?.direccion, atributos: { maxlength: 200, autocomplete: 'off' } })),
+        cDireccion),
       h('datalist', { id: idLista }, CATEGORIAS.map((c) => h('option', { value: c }))),
       campo({ etiqueta: 'Descripción', nombre: 'descripcion', tipo: 'textarea', requerido: true, valor: l?.descripcion, atributos: { minlength: 10, maxlength: 2000, rows: 3 } }),
       h('div', { class: 'campos-2' },
         campo({ etiqueta: 'Puntos que otorga', nombre: 'puntos', tipo: 'number', requerido: true, valor: l?.puntos ?? 50, ayuda: 'Entre 1 y 1000.', atributos: { min: 1, max: 1000, step: 1, inputmode: 'numeric' } }),
         cRadio),
-      h('fieldset', {}, h('legend', {}, 'Ubicación'), divMapa, estadoMapa, h('div', { class: 'campos-2 mt-1' }, cLat, cLon)),
+      h('fieldset', {}, h('legend', {}, 'Ubicación en el mapa'),
+        h('div', { class: 'buscador-mapa' }, inBuscar, bBuscar, bMiUbicacion),
+        resultados, divMapa, estadoMapa, inLat, inLon),
     ];
 
     modalFormulario({
@@ -237,61 +267,87 @@ function renderLugares(main) {
       campos, ancho: true,
       textoEnviar: nuevo ? 'Crear lugar' : 'Guardar cambios',
       alAbrir: async (form, m) => {
+        // Enter en el buscador busca (no envía el formulario).
+        inBuscar.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); bBuscar.click(); } });
         let L;
         try { L = await cargarLeaflet(); } catch (err) {
-          estadoMapa.textContent = `${err.message} Podés escribir la latitud y la longitud a mano.`;
+          estadoMapa.textContent = `${err.message} Revisá tu conexión y volvé a abrir el formulario.`;
           divMapa.hidden = true;
           return;
         }
         if (!divMapa.isConnected) return;
-        const tieneCoords = Number.isFinite(Number(l?.latitud)) && Number.isFinite(Number(l?.longitud)) && l?.latitud !== null;
-        const mapa = L.map(divMapa).setView(tieneCoords ? [l.latitud, l.longitud] : CENTRO_JUJUY, tieneCoords ? 16 : 14);
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 19, attribution: '&copy; colaboradores de OpenStreetMap',
-        }).addTo(mapa);
+        const tieneCoords = inLat.value !== '' && inLon.value !== '' && Number.isFinite(Number(inLat.value));
+        const mapa = L.map(divMapa).setView(tieneCoords ? [Number(inLat.value), Number(inLon.value)] : CENTRO_JUJUY, tieneCoords ? 16 : 14);
+        L.tileLayer(URL_TILES, { maxZoom: 19, attribution: '&copy; colaboradores de OpenStreetMap' }).addTo(mapa);
         let marcador = null;
         let circulo = null;
         const radio = () => Math.min(1000, Math.max(20, Number(cRadio.control.value) || 100));
         const poner = (lat, lon, centrar) => {
+          inLat.value = lat.toFixed(6);
+          inLon.value = lon.toFixed(6);
           if (!marcador) {
             marcador = L.marker([lat, lon], { draggable: true, title: 'Ubicación del lugar (arrastrá para mover)' }).addTo(mapa);
             circulo = L.circle([lat, lon], { radius: radio(), color: '#c25e2e', weight: 2, fillColor: '#c25e2e', fillOpacity: 0.15 }).addTo(mapa);
             marcador.on('drag', () => circulo.setLatLng(marcador.getLatLng()));
-            marcador.on('dragend', () => { const p = marcador.getLatLng(); escribir(p.lat, p.lng); });
+            marcador.on('dragend', () => { const q = marcador.getLatLng(); poner(q.lat, q.lng); });
           } else {
             marcador.setLatLng([lat, lon]);
             circulo.setLatLng([lat, lon]);
             circulo.setRadius(radio());
           }
-          if (centrar) mapa.setView([lat, lon], Math.max(mapa.getZoom(), 15));
+          if (centrar) mapa.setView([lat, lon], Math.max(mapa.getZoom(), 16));
+          estadoMapa.textContent = 'Ubicación marcada. Podés arrastrar el marcador para ajustarla. El círculo muestra hasta dónde se valida la visita.';
         };
-        const escribir = (lat, lon) => {
-          cLat.control.value = lat.toFixed(6);
-          cLon.control.value = lon.toFixed(6);
-          for (const c of [cLat.control, cLon.control]) c.dispatchEvent(new Event('change'));
-          estadoMapa.textContent = `Punto marcado: ${lat.toFixed(6)}, ${lon.toFixed(6)}. Podés arrastrar el marcador para ajustarlo.`;
-        };
-        mapa.on('click', (e) => { poner(e.latlng.lat, e.latlng.lng); escribir(e.latlng.lat, e.latlng.lng); });
-        const desdeInputs = () => {
-          const lat = Number(cLat.control.value);
-          const lon = Number(cLon.control.value);
-          if (cLat.control.value !== '' && cLon.control.value !== '' && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) poner(lat, lon, true);
-        };
-        cLat.control.addEventListener('input', debounce(desdeInputs, 400));
-        cLon.control.addEventListener('input', debounce(desdeInputs, 400));
+        mapa.on('click', (e) => poner(e.latlng.lat, e.latlng.lng));
         cRadio.control.addEventListener('input', () => circulo?.setRadius(radio()));
-        if (tieneCoords) poner(Number(l.latitud), Number(l.longitud));
-        estadoMapa.textContent = tieneCoords
-          ? 'Hacé clic en el mapa o arrastrá el marcador para cambiar la ubicación. El círculo muestra el radio de validación.'
-          : 'Hacé clic (o tocá) en el mapa para marcar el lugar. El círculo muestra el radio de validación.';
+
+        bBuscar.addEventListener('click', () => conCarga(bBuscar, async () => {
+          const q = inBuscar.value.trim();
+          vaciar(resultados);
+          resultados.hidden = true;
+          if (q.length < 3) { estadoMapa.textContent = 'Escribí una dirección o el nombre de un lugar (al menos 3 letras).'; inBuscar.focus(); return; }
+          try {
+            const lista = await buscarDireccion(q);
+            if (!lista.length) { estadoMapa.textContent = 'No encontramos esa dirección. Probá escribirla de otra forma, o tocá el mapa directamente.'; return; }
+            resultados.hidden = false;
+            resultados.append(...lista.map((r) => h('li', {}, h('button', {
+              type: 'button', class: 'btn btn-fantasma btn-chico',
+              on: {
+                click: () => {
+                  poner(Number(r.lat), Number(r.lon), true);
+                  if (!cDireccion.control.value.trim()) cDireccion.control.value = textoDireccion(r);
+                  vaciar(resultados);
+                  resultados.hidden = true;
+                },
+              },
+            }, icono('pin'), h('span', {}, r.display_name)))));
+            resultados.querySelector('button')?.focus();
+          } catch (err) {
+            estadoMapa.textContent = err.status === 429
+              ? 'Hay muchas búsquedas en este momento. Esperá unos segundos y probá de nuevo.'
+              : 'No se pudo buscar la dirección. Podés tocar el mapa directamente.';
+          }
+        }));
+
+        bMiUbicacion.addEventListener('click', () => {
+          if (!navigator.geolocation) { estadoMapa.textContent = 'Este navegador no puede darte tu ubicación.'; return; }
+          estadoMapa.textContent = 'Buscando tu ubicación…';
+          navigator.geolocation.getCurrentPosition(
+            (pos) => poner(pos.coords.latitude, pos.coords.longitude, true),
+            () => { estadoMapa.textContent = 'No pudimos obtener tu ubicación (¿le diste permiso al navegador?). Buscá la dirección o tocá el mapa.'; },
+            { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+        });
+
+        if (tieneCoords) poner(Number(inLat.value), Number(inLon.value));
+        else estadoMapa.textContent = 'Buscá la dirección, usá tu ubicación si estás en el lugar, o tocá el mapa para marcar el punto.';
         setTimeout(() => mapa.invalidateSize(), 80);
         m.dialog.addEventListener('close', () => mapa.remove(), { once: true });
-        datos.mapa = mapa;
       },
       enviar: async (d) => {
+        if (d.latitud === '' || d.longitud === '') throw new Error('Marcá en el mapa dónde está el lugar (buscá la dirección o tocá el mapa).');
         const cuerpo = {
           nombre: d.nombre, descripcion: d.descripcion, direccion: d.direccion, categoria: d.categoria,
-          latitud: d.latitud, longitud: d.longitud, radio_m: d.radio_m, puntos: d.puntos,
+          latitud: Number(d.latitud), longitud: Number(d.longitud), radio_m: d.radio_m, puntos: d.puntos,
         };
         if (nuevo) {
           const r = await post('/admin/lugares', { ...cuerpo, activo: false });

@@ -232,6 +232,20 @@ class Alerta(Base):
     usuario: Mapped[Usuario | None] = relationship(foreign_keys=[usuario_id], lazy="joined")
 
 
+class RecuperacionPassword(Base):
+    """Código de 6 dígitos enviado por email para elegir una contraseña nueva. Se guarda solo su hash."""
+
+    __tablename__ = "recuperaciones_password"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), index=True)
+    codigo_hash: Mapped[str] = mapped_column(String(64))
+    vence_en: Mapped[datetime] = mapped_column(DateTime)
+    intentos: Mapped[int] = mapped_column(Integer, default=0)
+    usado: Mapped[bool] = mapped_column(Boolean, default=False)
+    creado_en: Mapped[datetime] = mapped_column(DateTime, default=ahora)
+
+
 class IntentoLogin(Base):
     """Auditoría de logins fallidos (el límite activo vive en memoria)."""
 

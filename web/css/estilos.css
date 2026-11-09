@@ -350,6 +350,13 @@ dialog.modal::backdrop { background: rgba(45, 38, 33, .55); }
 /* ---------- Mapa ---------- */
 .mapa { height: 300px; border-radius: var(--radio-chico); border: 1px solid var(--borde-fuerte); background: var(--arena); z-index: 0; }
 @media (max-width: 480px) { .mapa { height: 240px; } }
+.pasos-instalacion { margin: 1rem 0; padding-left: 1.4rem; display: grid; gap: .7rem; }
+.pasos-instalacion li { padding-left: .3rem; line-height: 1.5; }
+.pasos-instalacion li::marker { color: var(--terracota, #c25e2e); font-weight: 800; }
+.buscador-mapa { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .6rem; }
+.buscador-mapa input { flex: 1 1 12rem; min-width: 0; }
+.lista-resultados { list-style: none; margin: 0 0 .6rem; padding: .25rem; border: 1px solid var(--borde-fuerte); border-radius: var(--radio-chico); background: var(--blanco, #fff); max-height: 14rem; overflow-y: auto; }
+.lista-resultados button { width: 100%; justify-content: flex-start; text-align: left; white-space: normal; }
 
 /* ---------- Panel: estructura ---------- */
 .cabecera {

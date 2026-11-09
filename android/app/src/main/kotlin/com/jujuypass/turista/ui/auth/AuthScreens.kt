@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -116,7 +117,7 @@ private fun Paso(numero: String, texto: String) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun LoginScreen(onRegistrarse: () -> Unit, onServidor: () -> Unit) {
+fun LoginScreen(onRegistrarse: () -> Unit, onServidor: () -> Unit, onOlvide: (String) -> Unit) {
     val vm = vm { c, _ -> AuthViewModel(c.repo, c.sesion) }
     val estado by vm.estado.collectAsStateWithLifecycle()
     val expirada by vm.sesion.sesionExpirada.collectAsStateWithLifecycle()
@@ -185,7 +186,10 @@ fun LoginScreen(onRegistrarse: () -> Unit, onServidor: () -> Unit) {
             onListo = { enviar() },
         )
         MensajeError(errorLocal?.let { stringResource(it) } ?: estado.error?.let { textoError(it) })
-        Spacer(Modifier.height(20.dp))
+        TextButton(onClick = { onOlvide(email.trim()) }, modifier = Modifier.fillMaxWidth().wrapContentWidth(Alignment.End)) {
+            Text(stringResource(R.string.login_olvide))
+        }
+        Spacer(Modifier.height(8.dp))
         BotonEnviar(stringResource(R.string.ingresar), estado.enviando) { enviar() }
         Spacer(Modifier.height(12.dp))
         TextButton(onClick = onRegistrarse) { Text(stringResource(R.string.login_ir_registro)) }

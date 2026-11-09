@@ -203,6 +203,19 @@
         <item quantity="many">Quedan %1$d</item>
         <item quantity="other">Quedan %1$d</item>
     </plurals>
+    <!-- Recuperar contraseña -->
+    <string name="login_olvide">¿Olvidaste tu contraseña?</string>
+    <string name="recuperar_titulo">Recuperar contraseña</string>
+    <string name="recuperar_intro">Escribí el email de tu cuenta y te mandamos un código de 6 números para elegir una contraseña nueva.</string>
+    <string name="recuperar_enviar_codigo">Enviarme el código</string>
+    <string name="recuperar_codigo_enviado">Si %1$s tiene una cuenta, te enviamos un código. Revisá tu correo (y la carpeta de spam). Vence en 15 minutos.</string>
+    <string name="recuperar_campo_codigo">Código de 6 números</string>
+    <string name="recuperar_cambiar">Cambiar contraseña</string>
+    <string name="recuperar_codigo_invalido">El código tiene 6 números.</string>
+    <string name="recuperar_reenviar">No me llegó: pedir otro código</string>
+    <string name="recuperar_listo">¡Listo! Cambiaste tu contraseña. Ya podés ingresar con la nueva.</string>
+    <string name="recuperar_volver">Volver a ingresar</string>
+
     <!-- Residentes -->
     <string name="tab_recomendar">Recomendar</string>
     <string name="tab_ranking">Ranking</string>

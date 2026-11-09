@@ -82,11 +82,25 @@ class Config:
     fallos_max_24h: int = 3
     dispositivo_max_cuentas: int = 3
 
+    # Recuperación de contraseña por email (SMTP). Sin smtp_host la función queda deshabilitada.
+    smtp_host: str = ""
+    smtp_puerto: int = 587
+    smtp_usuario: str = ""
+    smtp_password: str = ""
+    smtp_remitente: str = ""
+    recuperacion_duracion_min: int = 15
+    recuperacion_max_intentos: int = 5
+    recuperacion_max_hora: int = 3
+
     web_dir: str = field(default=str(WEB_DIR))
 
     @property
     def es_prod(self) -> bool:
         return self.entorno == "prod"
+
+    @property
+    def correo_habilitado(self) -> bool:
+        return bool(self.smtp_host)
 
 
 def cargar_config() -> Config:
@@ -119,6 +133,14 @@ def cargar_config() -> Config:
         intento_duracion_s=_int("JCP_INTENTO_DURACION_S", 120),
         fallos_max_24h=_int("JCP_FALLOS_MAX_24H", 3),
         dispositivo_max_cuentas=_int("JCP_DISPOSITIVO_MAX_CUENTAS", 3),
+        smtp_host=_str("JCP_SMTP_HOST", ""),
+        smtp_puerto=_int("JCP_SMTP_PUERTO", 587),
+        smtp_usuario=_str("JCP_SMTP_USUARIO", ""),
+        smtp_password=os.environ.get("JCP_SMTP_PASSWORD", ""),
+        smtp_remitente=_str("JCP_SMTP_REMITENTE", ""),
+        recuperacion_duracion_min=_int("JCP_RECUPERACION_DURACION_MIN", 15),
+        recuperacion_max_intentos=_int("JCP_RECUPERACION_MAX_INTENTOS", 5),
+        recuperacion_max_hora=_int("JCP_RECUPERACION_MAX_HORA", 3),
         web_dir=_str("JCP_WEB_DIR", str(WEB_DIR)),
     )
 

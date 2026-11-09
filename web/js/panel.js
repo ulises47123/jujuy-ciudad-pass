@@ -5,6 +5,7 @@ import {
   estadoCarga, estadoError, modalFormulario, ROLES, icono,
 } from './ui.js';
 import { logo, cerros } from './iconos.js';
+import './descarga-apk.js'; // tutorial de instalación al tocar "Descargar la app"
 
 const URL_APK = '/descargas/jujuy-pass.apk';
 const MODULOS = {
@@ -64,10 +65,13 @@ function mostrarLogin({ aviso } = {}) {
   const cEmail = campo({ etiqueta: 'Email', nombre: 'email', tipo: 'email', requerido: true, atributos: { autocomplete: 'username', maxlength: 254, inputmode: 'email', spellcheck: 'false' } });
   const cPass = campo({ etiqueta: 'Contraseña', nombre: 'password', tipo: 'password', requerido: true, atributos: { autocomplete: 'current-password', maxlength: 128 } });
   const verPass = h('label', { class: 'check texto-chico' }, h('input', { type: 'checkbox', on: { change: (e) => { cPass.control.type = e.target.checked ? 'text' : 'password'; } } }), h('span', {}, 'Mostrar contraseña'));
+  const olvido = h('p', { class: 'texto-chico mt-1 sin-margen' }, h('a', {
+    href: '#', on: { click: (e) => { e.preventDefault(); recuperarPassword(cEmail.control.value.trim(), (email) => { cEmail.control.value = email; cPass.control.value = ''; cPass.control.focus(); }); } },
+  }, '¿Olvidaste tu contraseña?'));
   const bIngresar = boton('Ingresar', { clase: 'btn-primario btn-bloque btn-grande', tipo: 'submit', icono: 'entrar' });
   const form = h('form', { novalidate: true, 'aria-label': 'Ingresar al panel' },
     aviso ? h('div', { class: 'aviso', role: 'status' }, icono('info'), h('div', {}, aviso)) : null,
-    cEmail, cPass, verPass, h('div', { class: 'mt-2' }, bIngresar));
+    cEmail, cPass, verPass, olvido, h('div', { class: 'mt-2' }, bIngresar));
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -231,6 +235,57 @@ async function mostrarSeccion() {
   }
   if (yo === navegacion && document.activeElement === document.body) {
     main.querySelector('.foco-seccion')?.focus({ preventScroll: true });
+  }
+}
+
+/* ------------------------------------------------------------------ Recuperar contraseña */
+
+/** Paso 1: pedir el código por email. Paso 2: código + contraseña nueva. */
+async function recuperarPassword(emailInicial, alTerminar) {
+  const cEmail = campo({ etiqueta: 'Tu email', nombre: 'email', tipo: 'email', requerido: true, valor: emailInicial, ayuda: 'Te mandamos un código de 6 números para elegir una contraseña nueva.', atributos: { autocomplete: 'username', maxlength: 254, inputmode: 'email', spellcheck: 'false' } });
+  let email = null;
+  await modalFormulario({
+    titulo: 'Recuperar contraseña',
+    campos: [cEmail],
+    textoEnviar: 'Enviarme el código',
+    iconoEnviar: 'mensaje',
+    enviar: async (d) => {
+      await post('/auth/recuperar', { email: d.email }, { ignorar401: true });
+      email = d.email;
+      return true;
+    },
+  });
+  if (!email) return;
+
+  const cCodigo = campo({ etiqueta: 'Código de 6 números', nombre: 'codigo', requerido: true, ayuda: `Lo enviamos a ${email} (si no está en la bandeja de entrada, mirá en spam). Vence en 15 minutos.`, atributos: { inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9]{6}', maxlength: 6, minlength: 6 } });
+  const cNueva = campo({ etiqueta: 'Contraseña nueva', nombre: 'nueva', tipo: 'password', requerido: true, ayuda: 'Mínimo 8 caracteres. Se van a cerrar las sesiones abiertas en otros dispositivos.', atributos: { autocomplete: 'new-password', minlength: 8, maxlength: 128 } });
+  const cRepetir = campo({ etiqueta: 'Repetí la contraseña nueva', nombre: 'repetir', tipo: 'password', requerido: true, atributos: { autocomplete: 'new-password', maxlength: 128 } });
+  let listo = false;
+  await modalFormulario({
+    titulo: 'Elegí tu contraseña nueva',
+    campos: [cCodigo, cNueva, cRepetir],
+    textoEnviar: 'Cambiar contraseña',
+    antesDeValidar: () => {
+      cCodigo.control.value = cCodigo.control.value.replace(/\D/g, '');
+      cRepetir.control.setCustomValidity(cRepetir.control.value && cRepetir.control.value !== cNueva.control.value ? 'Las contraseñas no coinciden.' : '');
+    },
+    enviar: async (d) => {
+      try {
+        await post('/auth/recuperar/confirmar', { email, codigo: d.codigo, nueva: d.nueva }, { ignorar401: true });
+      } catch (err) {
+        const quedan = err.datos?.intentos_restantes;
+        if (err.codigo === 'CODIGO_INVALIDO' && quedan !== undefined) {
+          err.message = quedan > 0 ? `El código no es correcto. Te quedan ${quedan} intentos.` : 'Te equivocaste demasiadas veces. Cerrá esta ventana y pedí un código nuevo.';
+        }
+        throw err;
+      }
+      listo = true;
+      return true;
+    },
+  });
+  if (listo) {
+    toast('¡Listo! Ya podés ingresar con tu contraseña nueva.', 'ok');
+    alTerminar?.(email);
   }
 }
 

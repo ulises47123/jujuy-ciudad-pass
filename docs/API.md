@@ -82,6 +82,8 @@ Si algo no está acá, se decide de forma conservadora y se documenta en este mi
 | POST | `/auth/logout` | autenticado | — | `{ok: true}` |
 | GET | `/auth/yo` | autenticado | — | `{usuario}` |
 | POST | `/auth/cambiar-password` | autenticado | `{actual, nueva}` | `{ok: true}` (revoca las demás sesiones) |
+| POST | `/auth/recuperar` | público | `{email}` | `{ok: true, mensaje}` (igual exista o no la cuenta; envía un código de 6 dígitos por email) |
+| POST | `/auth/recuperar/confirmar` | público | `{email, codigo, nueva}` | `{ok: true}` (cambia la contraseña y revoca **todas** las sesiones) |
 
 Reglas: `cliente=app` solo turista/residente; `cliente=web` cualquier rol → si no, 403 `ROL_NO_PERMITIDO_EN_CLIENTE`.
 Errores: `EMAIL_EN_USO` (409), `CREDENCIALES_INVALIDAS` (401, mismo mensaje si el email no existe),
@@ -223,6 +225,15 @@ Todas con `creado_en`. Borrados siempre suaves para lugares/preguntas/beneficios
 - `rango` es `null` para los roles `negocio` y `admin`. `puntos`, `puntos_historicos` y `puntos_comunidad` siempre se
   envían (0 si no aplica).
 - Documentación interactiva en `/api/v1/docs` y `/api/v1/openapi.json`, solo con `JCP_ENTORNO=dev`.
+
+**Recuperar contraseña**
+- Requiere SMTP (`JCP_SMTP_HOST`, `JCP_SMTP_PUERTO` 587/465, `JCP_SMTP_USUARIO`, `JCP_SMTP_PASSWORD`,
+  `JCP_SMTP_REMITENTE`). Sin `JCP_SMTP_HOST`, `/auth/recuperar` → 503 `RECUPERACION_NO_DISPONIBLE`.
+- Código: 6 dígitos, vence en `JCP_RECUPERACION_DURACION_MIN` (15), se guarda solo su hash, un solo código vigente por
+  usuario. Máx. `JCP_RECUPERACION_MAX_INTENTOS` (5) intentos por código; luego hay que pedir otro.
+- Límite de pedidos: `JCP_RECUPERACION_MAX_HORA` (3) por email y 20 por IP por hora → 429 `DEMASIADOS_INTENTOS`.
+- Código incorrecto o vencido → 400 `CODIGO_INVALIDO` (`datos.intentos_restantes` si el código existía).
+  Cuentas bloqueadas no reciben código.
 
 **Sesiones**
 - Un token Bearer solo es válido si la sesión se creó con `cliente=app`; la cookie solo si se creó con `cliente=web`.
