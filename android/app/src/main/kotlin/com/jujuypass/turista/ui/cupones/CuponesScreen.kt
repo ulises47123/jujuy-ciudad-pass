@@ -50,6 +50,7 @@ import com.jujuypass.turista.ui.comun.Etiqueta
 import com.jujuypass.turista.ui.comun.ListaRemota
 import com.jujuypass.turista.ui.comun.Tarjeta
 import com.jujuypass.turista.ui.comun.Vacio
+import com.jujuypass.turista.ui.comun.AlVolverAMostrar
 import com.jujuypass.turista.ui.comun.vm
 import com.jujuypass.turista.ui.tema.EstiloCodigo
 import com.jujuypass.turista.ui.tema.Paleta
@@ -62,6 +63,7 @@ class CuponesViewModel(repo: Repositorio) : CargaViewModel<List<Canje>>({
 fun CuponesScreen(onIrBeneficios: () -> Unit) {
     val vm = vm { c, _ -> CuponesViewModel(c.repo) }
     val carga by vm.estado.collectAsStateWithLifecycle()
+    AlVolverAMostrar(vm::recargarEnSilencio)
     var abierto by rememberSaveable { mutableStateOf<Int?>(null) }
 
     ListaRemota(

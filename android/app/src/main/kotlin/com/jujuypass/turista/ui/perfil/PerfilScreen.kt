@@ -53,6 +53,7 @@ import com.jujuypass.turista.ui.auth.Validacion
 import com.jujuypass.turista.ui.comun.BandaError
 import com.jujuypass.turista.ui.comun.Tarjeta
 import com.jujuypass.turista.ui.comun.textoError
+import com.jujuypass.turista.ui.comun.AlVolverAMostrar
 import com.jujuypass.turista.ui.comun.vm
 import com.jujuypass.turista.ui.tema.Paleta
 import kotlinx.coroutines.CancellationException
@@ -94,6 +95,12 @@ class PerfilViewModel(private val repo: Repositorio) : ViewModel() {
         }
     }
 
+    /** Al volver a la pestaña: actualiza puntos y rango sin mostrar el indicador ni errores. */
+    fun refrescarEnSilencio() {
+        if (_cargando.value) return
+        viewModelScope.launch { runCatching { repo.refrescarUsuario() } }
+    }
+
     fun cambiarPassword(actual: String, nueva: String) {
         if (_password.value.enviando) return
         _password.value = EstadoPassword(enviando = true)
@@ -128,6 +135,7 @@ fun PerfilScreen(onHistorial: () -> Unit, onRecomendaciones: () -> Unit) {
     val cargando by vm.cargando.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
     val saliendo by vm.saliendo.collectAsStateWithLifecycle()
+    AlVolverAMostrar(vm::refrescarEnSilencio)
     var dialogoPassword by rememberSaveable { mutableStateOf(false) }
     var confirmarSalir by rememberSaveable { mutableStateOf(false) }
 
@@ -138,6 +146,7 @@ fun PerfilScreen(onHistorial: () -> Unit, onRecomendaciones: () -> Unit) {
         ) {
             error?.let { BandaError(it, vm::refrescar) }
             val u = usuario
+            val residente = u?.esResidente == true
             Surface(color = Paleta.Terracota, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
                     Text(u?.nombre ?: "", style = MaterialTheme.typography.titleLarge, color = Paleta.Crema)
@@ -146,12 +155,21 @@ fun PerfilScreen(onHistorial: () -> Unit, onRecomendaciones: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Star, null, tint = Paleta.Crema, modifier = Modifier.size(28.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.puntos_disponibles, u?.puntos ?: 0), style = MaterialTheme.typography.headlineSmall, color = Paleta.Crema)
+                        Text(
+                            if (residente) stringResource(R.string.puntos_comunidad, u?.puntosComunidad ?: 0)
+                            else stringResource(R.string.puntos_disponibles, u?.puntos ?: 0),
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = Paleta.Crema,
+                        )
                     }
-                    Text(stringResource(R.string.puntos_historicos, u?.puntosHistoricos ?: 0), color = Paleta.TerracotaClaro)
+                    Text(
+                        if (residente) stringResource(R.string.residente_rol)
+                        else stringResource(R.string.puntos_historicos, u?.puntosHistoricos ?: 0),
+                        color = Paleta.TerracotaClaro,
+                    )
                 }
             }
-            val prog = Rangos.progreso(u?.puntosHistoricos ?: 0)
+            val prog = if (residente) Rangos.progresoResidente(u?.puntosComunidad ?: 0) else Rangos.progreso(u?.puntosHistoricos ?: 0)
             Tarjeta {
                 Column(Modifier.padding(16.dp)) {
                     Text(stringResource(R.string.tu_rango), style = MaterialTheme.typography.labelLarge, color = Paleta.TextoSuave)
@@ -174,8 +192,10 @@ fun PerfilScreen(onHistorial: () -> Unit, onRecomendaciones: () -> Unit) {
             }
             Tarjeta {
                 Column {
-                    Opcion(Icons.Default.DateRange, stringResource(R.string.historial), onClick = onHistorial)
-                    HorizontalDivider(color = Paleta.Borde)
+                    if (!residente) {
+                        Opcion(Icons.Default.DateRange, stringResource(R.string.historial), onClick = onHistorial)
+                        HorizontalDivider(color = Paleta.Borde)
+                    }
                     Opcion(Icons.Default.Favorite, stringResource(R.string.recomendaciones), onClick = onRecomendaciones)
                     HorizontalDivider(color = Paleta.Borde)
                     Opcion(Icons.Default.Lock, stringResource(R.string.cambiar_password)) { vm.reiniciarPassword(); dialogoPassword = true }

@@ -68,6 +68,21 @@ class FormatosTest {
     }
 
     @Test
+    fun rangos_de_residente_segun_puntos_comunidad() {
+        // Umbrales del contrato: < 300 Vecino · < 1000 Vecino Activo · >= 1000 Embajador Local
+        assertEquals(Rangos.VECINO, Rangos.progresoResidente(0).rango)
+        assertEquals(Rangos.VECINO, Rangos.progresoResidente(299).rango)
+        assertEquals(Rangos.VECINO_ACTIVO, Rangos.progresoResidente(300).rango)
+        assertEquals(Rangos.EMBAJADOR, Rangos.progresoResidente(1000).rango)
+
+        val p = Rangos.progresoResidente(650)
+        assertEquals(Rangos.EMBAJADOR, p.siguiente)
+        assertEquals(350, p.faltan)
+        assertEquals(0.5f, p.fraccion, 0.001f)
+        assertNull(Rangos.progresoResidente(5000).siguiente)
+    }
+
+    @Test
     fun rangos_segun_puntos_historicos() {
         assertEquals(Rangos.NOVATO, Rangos.rangoDe(0))
         assertEquals(Rangos.NOVATO, Rangos.rangoDe(149))

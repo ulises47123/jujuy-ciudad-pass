@@ -7,8 +7,10 @@ Si algo no está acá, se decide de forma conservadora y se documenta en este mi
 ## 0. Decisiones de producto
 
 - **4 roles:** `turista`, `negocio`, `residente`, `admin`.
-- **Turistas usan SOLO la app Android.** El login web rechaza turistas; la app rechaza a los otros roles.
-- **Negocio, residente y admin usan SOLO el panel web.**
+- **App Android: turistas y residentes.** Negocio y admin reciben `ROL_NO_PERMITIDO_EN_CLIENTE` en la app.
+  El turista hace misiones, canjea y ve sus cupones; el residente ve sus pestañas propias (recomendar, ranking, perfil).
+- **Panel web: todos los roles.** El turista tiene una sección opcional de consulta (puntos, lugares, beneficios con
+  canje, cupones, visitas y recomendaciones). Las visitas (GPS + trivia) siguen siendo **solo desde la app**.
 - **Misión = estar en el lugar + responder la trivia estando en el lugar.** La pregunta recién se revela
   cuando el servidor confirmó la ubicación. Nunca se envía la respuesta correcta a ningún cliente salvo al admin.
 - **Sin QR en los lugares** (se pueden fotografiar y compartir). La presencia se valida por GPS con controles anti‑trampa.
@@ -81,13 +83,13 @@ Si algo no está acá, se decide de forma conservadora y se documenta en este mi
 | GET | `/auth/yo` | autenticado | — | `{usuario}` |
 | POST | `/auth/cambiar-password` | autenticado | `{actual, nueva}` | `{ok: true}` (revoca las demás sesiones) |
 
-Reglas: `cliente=app` solo turistas; `cliente=web` solo negocio/residente/admin → si no, 403 `ROL_NO_PERMITIDO_EN_CLIENTE`.
+Reglas: `cliente=app` solo turista/residente; `cliente=web` cualquier rol → si no, 403 `ROL_NO_PERMITIDO_EN_CLIENTE`.
 Errores: `EMAIL_EN_USO` (409), `CREDENCIALES_INVALIDAS` (401, mismo mensaje si el email no existe),
 `CUENTA_BLOQUEADA`, `DEMASIADOS_INTENTOS` (5 fallos / 15 min por email+IP).
 `dispositivo_id` (UUID que la app genera al instalarse) se registra; si un dispositivo ya tiene 3 cuentas turista
 distintas, el registro falla con `DISPOSITIVO_CON_DEMASIADAS_CUENTAS` (403) y se crea una alerta.
 
-### 3.2 Turista — app Android
+### 3.2 Turista — app Android (y consulta desde el panel web)
 
 | Método | Ruta | Cuerpo | Respuesta |
 |---|---|---|---|
@@ -149,7 +151,7 @@ Un negocio solo ve/usa cupones de **sus** beneficios; un cupón ajeno responde i
 `USADO` es atómico (`UPDATE ... WHERE estado='DISPONIBLE'`). Límite: 20 consultas de código fallidas / 10 min por negocio → 429.
 Estados de beneficio: `PENDIENTE` | `APROBADO` | `RECHAZADO`; además `activo` (bool, pausa).
 
-### 3.4 Residente — panel web — `/api/v1/residente`
+### 3.4 Residente — app Android y panel web — `/api/v1/residente`
 
 | Método | Ruta | Cuerpo | Respuesta |
 |---|---|---|---|

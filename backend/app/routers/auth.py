@@ -32,7 +32,9 @@ from ..seguridad import (
 router = APIRouter(prefix="/auth", tags=["auth"])
 log = logging.getLogger("jcp.auth")
 
-ROLES_POR_CLIENTE = {"app": {"turista"}, "web": {"negocio", "residente", "admin"}}
+# App Android: turistas y residentes. Panel web: todos (el turista tiene una sección de consulta; las visitas con
+# GPS + trivia siguen siendo solo de la app porque /visitas/iniciar exige el dispositivo_id de la app).
+ROLES_POR_CLIENTE = {"app": {"turista", "residente"}, "web": {"negocio", "residente", "admin", "turista"}}
 
 
 def _email_en_uso() -> ErrorAPI:
@@ -124,11 +126,8 @@ def login(datos: LoginEntrada, request: Request, response: Response, db: Session
     if u.bloqueado:
         raise ErrorAPI(403, "CUENTA_BLOQUEADA", "Tu cuenta está bloqueada. Contactá a la administración.")
     if u.rol not in ROLES_POR_CLIENTE[datos.cliente]:
-        if datos.cliente == "web":
-            mensaje = "Los turistas ingresan desde la app de Jujuy Ciudad Pass."
-        else:
-            mensaje = "Esta cuenta se usa desde el panel web."
-        raise ErrorAPI(403, "ROL_NO_PERMITIDO_EN_CLIENTE", mensaje)
+        raise ErrorAPI(403, "ROL_NO_PERMITIDO_EN_CLIENTE",
+                       "Esta cuenta se usa desde el panel web. La app es para turistas y residentes.")
 
     with escritura(db):
         token = crear_sesion(db, u.id, datos.cliente)

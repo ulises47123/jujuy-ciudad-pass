@@ -33,6 +33,7 @@ import com.jujuypass.turista.ui.comun.Etiqueta
 import com.jujuypass.turista.ui.comun.ListaRemota
 import com.jujuypass.turista.ui.comun.Tarjeta
 import com.jujuypass.turista.ui.comun.Vacio
+import com.jujuypass.turista.ui.comun.AlVolverAMostrar
 import com.jujuypass.turista.ui.comun.vm
 import com.jujuypass.turista.ui.tema.Paleta
 
@@ -44,6 +45,7 @@ class HistorialViewModel(repo: Repositorio) : CargaViewModel<List<Visita>>({
 fun HistorialScreen() {
     val vm = vm { c, _ -> HistorialViewModel(c.repo) }
     val carga by vm.estado.collectAsStateWithLifecycle()
+    AlVolverAMostrar(vm::recargarEnSilencio)
     ListaRemota(
         carga = carga,
         onRecargar = vm::recargar,

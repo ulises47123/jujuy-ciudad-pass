@@ -42,6 +42,7 @@ import com.jujuypass.turista.ui.comun.ListaRemota
 import com.jujuypass.turista.ui.comun.Tarjeta
 import com.jujuypass.turista.ui.comun.Vacio
 import com.jujuypass.turista.ui.comun.textoError
+import com.jujuypass.turista.ui.comun.AlVolverAMostrar
 import com.jujuypass.turista.ui.comun.vm
 import com.jujuypass.turista.ui.tema.EstiloCodigo
 import com.jujuypass.turista.ui.tema.Paleta
@@ -96,6 +97,7 @@ fun BeneficiosScreen(onVerCupones: () -> Unit) {
     val carga by vm.estado.collectAsStateWithLifecycle()
     val usuario by vm.usuario.collectAsStateWithLifecycle()
     val canje by vm.canje.collectAsStateWithLifecycle()
+    AlVolverAMostrar(vm::recargarEnSilencio)
 
     ListaRemota(
         carga = carga,

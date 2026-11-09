@@ -34,7 +34,7 @@
     <string name="ingresar">Ingresar</string>
     <string name="crear_cuenta">Crear cuenta</string>
     <string name="login_titulo">¡Hola de nuevo!</string>
-    <string name="login_subtitulo">Ingresá con tu cuenta de turista</string>
+    <string name="login_subtitulo">Ingresá con tu cuenta de turista o residente</string>
     <string name="login_ir_registro">¿No tenés cuenta? Creá una</string>
     <string name="registro_titulo">Creá tu cuenta</string>
     <string name="registro_subtitulo">Es gratis y te lleva un minuto</string>
@@ -67,6 +67,7 @@
     <string name="tab_mapa">Mapa</string>
     <string name="tab_beneficios">Beneficios</string>
     <string name="tab_cupones">Mis cupones</string>
+    <string name="tab_cupones_corto">Cupones</string>
     <string name="tab_perfil">Perfil</string>
 
     <!-- Misiones / mapa -->
@@ -202,4 +203,33 @@
         <item quantity="many">Quedan %1$d</item>
         <item quantity="other">Quedan %1$d</item>
     </plurals>
+    <!-- Residentes -->
+    <string name="tab_recomendar">Recomendar</string>
+    <string name="tab_ranking">Ranking</string>
+    <string name="mis_recomendaciones">Mis recomendaciones</string>
+    <string name="res_intro">Sugerí lugares que los turistas no se pueden perder. Cuando la administración aprueba una recomendación, sumás 50 puntos de comunidad.</string>
+    <string name="res_vacio">Todavía no hiciste recomendaciones</string>
+    <string name="res_vacio_detalle">Tocá “Recomendar” para sugerir tu primer lugar.</string>
+    <string name="res_nueva">Recomendar</string>
+    <string name="res_nueva_titulo">Nueva recomendación</string>
+    <string name="res_campo_titulo">¿Qué recomendás?</string>
+    <string name="res_campo_titulo_ejemplo">Por ejemplo: Empanadas de Doña Rosa</string>
+    <string name="res_campo_categoria">Categoría</string>
+    <string name="res_campo_descripcion">Contales por qué vale la pena y cómo llegar</string>
+    <string name="res_enviar">Enviar</string>
+    <string name="res_enviada_titulo">¡Gracias por tu recomendación!</string>
+    <string name="res_enviada_detalle">La vamos a revisar. Cuando se apruebe, los turistas la van a ver en la app y vos sumás 50 puntos de comunidad.</string>
+    <string name="res_falta_titulo">Escribí qué recomendás.</string>
+    <string name="res_falta_categoria">Elegí una categoría.</string>
+    <string name="res_falta_descripcion">Agregá una descripción.</string>
+    <string name="res_estado_pendiente">En revisión</string>
+    <string name="res_estado_aprobada">Aprobada</string>
+    <string name="res_estado_rechazada">Rechazada</string>
+    <string name="res_motivo">Motivo: %1$s</string>
+    <string name="ranking_intro">Los vecinos que más ayudan a los turistas a descubrir Jujuy.</string>
+    <string name="ranking_vacio">Todavía no hay residentes en el ranking</string>
+    <string name="ranking_mi_posicion">Estás en el puesto %1$d</string>
+    <string name="ranking_puntos">%1$d pts</string>
+    <string name="puntos_comunidad">%1$d puntos de comunidad</string>
+    <string name="residente_rol">Residente</string>
 </resources>

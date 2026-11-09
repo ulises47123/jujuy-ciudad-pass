@@ -93,18 +93,36 @@ def test_login_usuario_negocio_trae_datos_negocio(client, app):
     assert neg["nombre"].startswith("Negocio") and set(neg) == {"id", "nombre", "direccion", "telefono", "descripcion"}
 
 
-def test_login_turista_por_web_403(client):
+def test_login_turista_por_web_permitido(client, app):
     t = crear_usuario("turista")
-    r = client.post(f"{API}/auth/login", json={"email": t.email, "password": PASSWORD, "cliente": "web"})
-    assert r.status_code == 403 and error(r) == "ROL_NO_PERMITIDO_EN_CLIENTE"
-    assert "set-cookie" not in r.headers
+    c = TestClient(app)
+    r = c.post(f"{API}/auth/login", json={"email": t.email, "password": PASSWORD, "cliente": "web"})
+    assert r.status_code == 200, r.text
+    assert "token" not in r.json() and "jcp_sesion=" in r.headers["set-cookie"]
+    # Con la cookie puede consultar sus datos de turista
+    assert c.get(f"{API}/auth/yo").json()["usuario"]["rol"] == "turista"
+    assert c.get(f"{API}/canjes/mios").status_code == 200
+    assert c.get(f"{API}/visitas/mias").status_code == 200
 
 
-def test_login_otros_roles_por_app_403(client):
-    for rol in ("negocio", "residente", "admin"):
+def test_login_residente_por_app_permitido(client):
+    u = crear_usuario("residente")
+    r = client.post(f"{API}/auth/login", json={"email": u.email, "password": PASSWORD, "cliente": "app"})
+    assert r.status_code == 200, r.text
+    h = {"Authorization": f"Bearer {r.json()['token']}"}
+    assert r.json()["usuario"]["rol"] == "residente"
+    assert client.get(f"{API}/residente/recomendaciones", headers=h).status_code == 200
+    assert client.get(f"{API}/residente/ranking", headers=h).status_code == 200
+    # Pero no puede usar las rutas exclusivas del turista
+    assert client.get(f"{API}/canjes/mios", headers=h).status_code == 403
+
+
+def test_login_negocio_y_admin_por_app_403(client):
+    for rol in ("negocio", "admin"):
         u = crear_usuario(rol)
         r = client.post(f"{API}/auth/login", json={"email": u.email, "password": PASSWORD, "cliente": "app"})
         assert r.status_code == 403 and error(r) == "ROL_NO_PERMITIDO_EN_CLIENTE", rol
+        assert "panel web" in r.json()["error"]["mensaje"]
 
 
 def test_login_credenciales_invalidas_mismo_mensaje(client):

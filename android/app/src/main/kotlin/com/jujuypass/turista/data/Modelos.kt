@@ -15,10 +15,19 @@ data class Usuario(
     val rol: String = "turista",
     val puntos: Int = 0,
     @SerialName("puntos_historicos") val puntosHistoricos: Int = 0,
+    /** Solo residentes: suma 50 por cada recomendación aprobada; define su rango. */
+    @SerialName("puntos_comunidad") val puntosComunidad: Int = 0,
     val rango: String? = null,
     val bloqueado: Boolean = false,
     @SerialName("creado_en") val creadoEn: String? = null,
-)
+) {
+    val esResidente: Boolean get() = rol == ROL_RESIDENTE
+
+    companion object {
+        const val ROL_TURISTA = "turista"
+        const val ROL_RESIDENTE = "residente"
+    }
+}
 
 @Serializable
 data class Lugar(
@@ -97,13 +106,55 @@ data class Recomendacion(
     val fecha: String? = null,
 )
 
+// ---- Residente (docs/API.md 3.4) ----
+
+/** Recomendación propia del residente, con su estado de moderación. */
+@Serializable
+data class RecomendacionPropia(
+    val id: Int,
+    val titulo: String,
+    val categoria: String = "",
+    val descripcion: String = "",
+    val estado: String = PENDIENTE,
+    @SerialName("motivo_rechazo") val motivoRechazo: String? = null,
+    @SerialName("creado_en") val creadoEn: String? = null,
+) {
+    companion object {
+        const val PENDIENTE = "PENDIENTE"
+        const val APROBADA = "APROBADA"
+        const val RECHAZADA = "RECHAZADA"
+
+        /** Categorías válidas en el servidor. */
+        val CATEGORIAS = listOf("Gastronomía", "Historia", "Naturaleza", "Cultura", "Paseo", "Compras", "Otro")
+    }
+}
+
+@Serializable
+data class NuevaRecomendacionPedido(val titulo: String, val categoria: String, val descripcion: String)
+
+@Serializable
+data class FilaRanking(
+    val posicion: Int,
+    val nombre: String,
+    @SerialName("puntos_comunidad") val puntosComunidad: Int = 0,
+    val rango: String? = null,
+)
+
+@Serializable
+data class RankingRespuesta(
+    val ranking: List<FilaRanking> = emptyList(),
+    @SerialName("mi_posicion") val miPosicion: Int? = null,
+)
+
 // ---- Cuerpos de pedidos y respuestas ----
 
 @Serializable
 data class LoginPedido(
     val email: String,
     val password: String,
-    val cliente: String = "app",
+    // Sin valor por defecto a propósito: kotlinx.serialization no envía los campos con valor por defecto
+    // (encodeDefaults = false) y el servidor responde 422 si falta "cliente".
+    val cliente: String,
     @SerialName("dispositivo_id") val dispositivoId: String,
 )
 

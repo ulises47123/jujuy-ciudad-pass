@@ -101,4 +101,18 @@ object Rangos {
             else -> Progreso(MAESTRO, null, 0, 1f)
         }
     }
+
+    // Residentes (docs/API.md sección 2): según puntos_comunidad.
+    const val VECINO = "Vecino"
+    const val VECINO_ACTIVO = "Vecino Activo"
+    const val EMBAJADOR = "Embajador Local"
+
+    fun progresoResidente(puntosComunidad: Int): Progreso {
+        val p = puntosComunidad.coerceAtLeast(0)
+        return when {
+            p < 300 -> Progreso(VECINO, VECINO_ACTIVO, 300 - p, p / 300f)
+            p < 1000 -> Progreso(VECINO_ACTIVO, EMBAJADOR, 1000 - p, (p - 300) / 700f)
+            else -> Progreso(EMBAJADOR, null, 0, 1f)
+        }
+    }
 }

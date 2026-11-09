@@ -90,16 +90,25 @@ open class CargaViewModel<T>(private val cargador: suspend () -> T) : ViewModel(
         recargar()
     }
 
-    fun recargar() {
+    fun recargar() = cargar(silencioso = false)
+
+    /**
+     * Recarga sin mostrar el indicador de carga. Se usa al volver a una pestaña: la navegación restaura el
+     * ViewModel con los datos viejos (p. ej. "Mis cupones" vacío justo después de canjear).
+     * Si falla y ya hay datos, se conservan sin mostrar error.
+     */
+    fun recargarEnSilencio() = cargar(silencioso = true)
+
+    private fun cargar(silencioso: Boolean) {
         if (trabajo?.isActive == true) return
         trabajo = viewModelScope.launch {
-            _estado.update { it.copy(cargando = true, error = null) }
+            if (!silencioso) _estado.update { it.copy(cargando = true, error = null) }
             try {
                 _estado.value = Carga(datos = cargador())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _estado.update { it.copy(cargando = false, error = e) }
+                _estado.update { if (silencioso && it.datos != null) it else it.copy(cargando = false, error = e) }
             }
         }
     }

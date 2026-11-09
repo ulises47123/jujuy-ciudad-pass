@@ -2,15 +2,20 @@ package com.jujuypass.turista.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -29,6 +34,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -53,6 +59,8 @@ import com.jujuypass.turista.ui.mapa.MapaScreen
 import com.jujuypass.turista.ui.misiones.MisionesScreen
 import com.jujuypass.turista.ui.perfil.PerfilScreen
 import com.jujuypass.turista.ui.recomendaciones.RecomendacionesScreen
+import com.jujuypass.turista.ui.residente.MisRecomendacionesScreen
+import com.jujuypass.turista.ui.residente.RankingScreen
 import com.jujuypass.turista.ui.tema.Paleta
 
 /** Raíz: sin token → flujo de bienvenida/login; con token → app principal. Un 401 borra el token y vuelve acá. */
@@ -60,8 +68,11 @@ import com.jujuypass.turista.ui.tema.Paleta
 fun Raiz() {
     val sesion = contenedor().sesion
     val token by sesion.token.collectAsStateWithLifecycle()
-    key(token != null) {
-        if (token == null) NavegacionAuth() else NavegacionPrincipal()
+    val usuario by sesion.usuario.collectAsStateWithLifecycle()
+    // El rol viene del usuario guardado con la sesión: turista o residente tienen pestañas distintas.
+    val residente = usuario?.esResidente == true
+    key(token != null, residente) {
+        if (token == null) NavegacionAuth() else NavegacionPrincipal(residente)
     }
 }
 
@@ -77,6 +88,8 @@ private object Rutas {
     const val PERFIL = "perfil"
     const val HISTORIAL = "historial"
     const val RECOMENDACIONES = "recomendaciones"
+    const val RES_RECOMENDAR = "residente/recomendar"
+    const val RES_RANKING = "residente/ranking"
     const val LUGAR = "lugar/{id}"
     fun lugar(id: Int) = "lugar/$id"
 }
@@ -104,13 +117,25 @@ private fun NavegacionAuth() {
     }
 }
 
-private data class Pestania(val ruta: String, @StringRes val titulo: Int, val icono: @Composable () -> Painter)
+/** [titulo] va en la barra superior; [etiqueta] (más corta si hace falta) en la barra inferior. */
+private data class Pestania(
+    val ruta: String,
+    @StringRes val titulo: Int,
+    @StringRes val etiqueta: Int = titulo,
+    val icono: @Composable () -> Painter,
+)
 
-private val pestanias = listOf(
-    Pestania(Rutas.MISIONES, R.string.tab_misiones) { rememberVectorPainter(Icons.Default.Place) },
+private val pestaniasTurista = listOf(
+    Pestania(Rutas.MISIONES, R.string.tab_misiones) { painterResource(R.drawable.ic_misiones) },
     Pestania(Rutas.MAPA, R.string.tab_mapa) { rememberVectorPainter(Icons.Default.LocationOn) },
     Pestania(Rutas.BENEFICIOS, R.string.tab_beneficios) { rememberVectorPainter(Icons.Default.ShoppingCart) },
-    Pestania(Rutas.CUPONES, R.string.tab_cupones) { painterResource(R.drawable.ic_cupon) },
+    Pestania(Rutas.CUPONES, R.string.tab_cupones, R.string.tab_cupones_corto) { painterResource(R.drawable.ic_cupon) },
+    Pestania(Rutas.PERFIL, R.string.tab_perfil) { rememberVectorPainter(Icons.Default.Person) },
+)
+
+private val pestaniasResidente = listOf(
+    Pestania(Rutas.RES_RECOMENDAR, R.string.mis_recomendaciones, R.string.tab_recomendar) { rememberVectorPainter(Icons.Default.Favorite) },
+    Pestania(Rutas.RES_RANKING, R.string.tab_ranking) { rememberVectorPainter(Icons.Default.Star) },
     Pestania(Rutas.PERFIL, R.string.tab_perfil) { rememberVectorPainter(Icons.Default.Person) },
 )
 
@@ -124,8 +149,9 @@ private fun NavHostController.irAPestania(ruta: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NavegacionPrincipal() {
+private fun NavegacionPrincipal(residente: Boolean) {
     val nav = rememberNavController()
+    val pestanias = if (residente) pestaniasResidente else pestaniasTurista
     val entrada by nav.currentBackStackEntryAsState()
     val ruta = entrada?.destination?.route
     val esLugar = ruta == Rutas.LUGAR
@@ -168,7 +194,16 @@ private fun NavegacionPrincipal() {
                             selected = activa,
                             onClick = { nav.irAPestania(p.ruta) },
                             icon = { Icon(p.icono(), null) },
-                            label = { Text(stringResource(p.titulo), maxLines = 1) },
+                            label = {
+                                // Con letra grande (accesibilidad) 5 etiquetas no entran: se achican en vez de cortarse.
+                                val estilo = LocalTextStyle.current
+                                BasicText(
+                                    stringResource(p.etiqueta),
+                                    style = estilo.copy(color = LocalContentColor.current),
+                                    maxLines = 1,
+                                    autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = estilo.fontSize, stepSize = 0.5.sp),
+                                )
+                            },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = Paleta.TerracotaOscuro,
                                 selectedTextColor = Paleta.TerracotaOscuro,
@@ -182,7 +217,7 @@ private fun NavegacionPrincipal() {
     ) { padding ->
         NavHost(
             nav,
-            startDestination = Rutas.MISIONES,
+            startDestination = if (residente) Rutas.RES_RECOMENDAR else Rutas.MISIONES,
             modifier = Modifier.padding(if (esLugar) PaddingValues(0.dp) else padding),
         ) {
             composable(Rutas.MISIONES) { MisionesScreen(onAbrirLugar = { nav.navigate(Rutas.lugar(it)) }) }
@@ -195,6 +230,8 @@ private fun NavegacionPrincipal() {
                     onRecomendaciones = { nav.navigate(Rutas.RECOMENDACIONES) },
                 )
             }
+            composable(Rutas.RES_RECOMENDAR) { MisRecomendacionesScreen() }
+            composable(Rutas.RES_RANKING) { RankingScreen() }
             composable(Rutas.HISTORIAL) { HistorialScreen() }
             composable(Rutas.RECOMENDACIONES) { RecomendacionesScreen() }
             composable(Rutas.LUGAR, arguments = listOf(navArgument("id") { type = NavType.IntType })) {

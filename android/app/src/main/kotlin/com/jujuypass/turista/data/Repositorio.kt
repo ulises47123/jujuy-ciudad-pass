@@ -145,5 +145,20 @@ class Repositorio(
     suspend fun recomendaciones(): List<Recomendacion> =
         api.get("recomendaciones", ListSerializer(Recomendacion.serializer()))
 
+    // ---------- Residente ----------
+
+    suspend fun misRecomendacionesResidente(): List<RecomendacionPropia> =
+        api.get("residente/recomendaciones", ListSerializer(RecomendacionPropia.serializer()))
+
+    suspend fun crearRecomendacion(titulo: String, categoria: String, descripcion: String): RecomendacionPropia =
+        api.post(
+            "residente/recomendaciones",
+            NuevaRecomendacionPedido(titulo.trim(), categoria, descripcion.trim()),
+            NuevaRecomendacionPedido.serializer(),
+            RecomendacionPropia.serializer(),
+        )
+
+    suspend fun rankingResidentes(): RankingRespuesta = api.get("residente/ranking", RankingRespuesta.serializer())
+
     suspend fun probarServidor(url: String): SaludRespuesta = api.probarSalud(url)
 }

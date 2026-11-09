@@ -2,7 +2,9 @@ package com.jujuypass.turista
 
 import com.jujuypass.turista.data.Beneficio
 import com.jujuypass.turista.data.IniciarVisitaRespuesta
+import com.jujuypass.turista.data.LoginPedido
 import com.jujuypass.turista.data.Lugar
+import com.jujuypass.turista.data.RankingRespuesta
 import com.jujuypass.turista.data.Recomendacion
 import com.jujuypass.turista.data.ResponderRespuesta
 import com.jujuypass.turista.data.SesionRespuesta
@@ -29,6 +31,31 @@ class ContratoTest {
         )
         assertEquals("QNXZ", r.token)
         assertEquals("Novato", r.usuario.rango)
+    }
+
+    @Test
+    fun pedido_de_login_incluye_cliente_app() {
+        // Mismo Json que la app (JujuyPassApp): encodeDefaults = false. "cliente" es obligatorio en el servidor.
+        val appJson = Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true }
+        val cuerpo = appJson.encodeToString(LoginPedido.serializer(), LoginPedido("a@b.com", "x", "app", "disp-123456"))
+        assertTrue(cuerpo, cuerpo.contains("\"cliente\":\"app\""))
+        assertTrue(cuerpo, cuerpo.contains("\"dispositivo_id\":\"disp-123456\""))
+    }
+
+    @Test
+    fun usuario_residente_y_ranking() {
+        val u = json.decodeFromString(
+            SesionRespuesta.serializer(),
+            """{"token":"T","usuario":{"id":4,"nombre":"QA Residente","email":"r@x.com","rol":"residente","puntos":0,"puntos_historicos":0,"puntos_comunidad":50,"rango":"Vecino","bloqueado":false,"creado_en":"2026-11-09T20:28:28Z","negocio":null}}""",
+        ).usuario
+        assertTrue(u.esResidente)
+        assertEquals(50, u.puntosComunidad)
+        val r = json.decodeFromString(
+            RankingRespuesta.serializer(),
+            """{"ranking":[{"posicion":1,"nombre":"Ana","puntos_comunidad":100,"rango":"Vecino"}],"mi_posicion":2}""",
+        )
+        assertEquals(2, r.miPosicion)
+        assertEquals(100, r.ranking[0].puntosComunidad)
     }
 
     @Test
