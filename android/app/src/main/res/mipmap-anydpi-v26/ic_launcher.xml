@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Ícono adaptativo: el logo (fondo blanco, sin transparencia) sobre fondo blanco.
+     Sin capa monocromática: con íconos temáticos se muestra el logo a color. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/crema" />
-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
-    <monochrome android:drawable="@drawable/ic_launcher_foreground" />
+    <background android:drawable="@android:color/white" />
+    <foreground android:drawable="@drawable/ic_launcher_logo" />
 </adaptive-icon>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Capa frontal del ícono adaptativo (108dp). El logo (recortado, con fondo transparente)
+     ocupa 74dp: llena la máscara del launcher (~72dp visibles); con máscara circular solo
+     se recortan apenas los bordes de la luna y del río. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/logo"
+    android:inset="17dp" />

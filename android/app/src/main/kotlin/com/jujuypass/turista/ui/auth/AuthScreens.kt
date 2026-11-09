@@ -74,7 +74,7 @@ internal fun MarcoAuth(content: @Composable () -> Unit) {
 fun BienvenidaScreen(onIngresar: () -> Unit, onRegistrarse: () -> Unit) {
     MarcoAuth {
         Spacer(Modifier.height(48.dp))
-        Image(painterResource(R.drawable.logo), null, Modifier.size(140.dp))
+        Image(painterResource(R.drawable.logo), null, Modifier.size(160.dp))
         Spacer(Modifier.height(24.dp))
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, color = Paleta.TerracotaOscuro)
         Spacer(Modifier.height(8.dp))
@@ -145,7 +145,7 @@ fun LoginScreen(onRegistrarse: () -> Unit, onServidor: () -> Unit) {
             painterResource(R.drawable.logo),
             stringResource(R.string.app_name),
             Modifier
-                .size(110.dp)
+                .size(120.dp)
                 .combinedClickable(
                     onClick = {},
                     onLongClick = {

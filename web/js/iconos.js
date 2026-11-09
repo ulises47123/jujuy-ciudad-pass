@@ -64,20 +64,14 @@ export function icono(nombre, clase = '') {
   return svg;
 }
 
-/** Logo de la marca: sol de la libertad sobre cerros (terracota y turquesa). */
+/** Logo de la marca (img/logo.webp). Decorativo: siempre va junto al nombre "Jujuy Ciudad Pass". */
 export function logo(clase = 'marca-logo') {
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 48 48');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('focusable', 'false');
-  svg.setAttribute('class', clase);
-  svg.innerHTML =
-    '<rect width="48" height="48" rx="13" fill="#fbf9f5" stroke="#e2d8cc"/>' +
-    '<circle cx="31" cy="17" r="6.5" fill="#c68a35"/>' +
-    '<path d="M5 38 17 18l7 10 5-6 14 16Z" fill="#c25e2e"/>' +
-    '<path d="M5 38l9-8 6 4 8-7 15 11Z" fill="#0f766e"/>' +
-    '<path d="M21 38v-8m0 3-2.5-1.5M21 34l2.5-1.5" stroke="#2d2621" stroke-width="1.6" stroke-linecap="round"/>';
-  return svg;
+  const img = document.createElement('img');
+  img.src = 'img/logo.webp';
+  img.alt = '';
+  img.decoding = 'async';
+  img.className = clase;
+  return img;
 }
 
 /** Silueta de cerros, cardones y lapachos para decorar fondos. */

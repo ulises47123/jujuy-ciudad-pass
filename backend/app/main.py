@@ -29,7 +29,7 @@ def _configurar_logging(nivel: str) -> None:
 
 
 class EncabezadosSeguridad:
-    """Middleware ASGI mínimo: encabezados de seguridad y no-cache en /api."""
+    """Middleware ASGI mínimo: encabezados de seguridad, no-store en /api y no-cache en el resto."""
 
     def __init__(self, app):
         self.app = app
@@ -47,6 +47,10 @@ class EncabezadosSeguridad:
                 headers.append((b"x-frame-options", b"DENY"))
                 if es_api:
                     headers.append((b"cache-control", b"no-store"))
+                else:
+                    # Web estática servida en dev (JCP_SERVIR_WEB): revalidar siempre con ETag,
+                    # para que el navegador no use JS/CSS viejos tras un cambio. En prod la sirve nginx.
+                    headers.append((b"cache-control", b"no-cache"))
                 mensaje["headers"] = headers
             await send(mensaje)
 
