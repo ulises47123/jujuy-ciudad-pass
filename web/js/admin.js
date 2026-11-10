@@ -1,8 +1,8 @@
 // Panel de administración: estadísticas, lugares (+mapa y trivia), beneficios, usuarios,
-// recomendaciones, temporadas, canjes y alertas anti-trampa.
-import { get, post, patch, del, comoLista, traerTodo } from './api.js';
+// recomendaciones, temporadas, canjes, alertas anti-trampa y la cuenta de correo.
+import { get, post, patch, put, del, comoLista, traerTodo } from './api.js';
 import {
-  h, boton, vaciar, toast, toastError, campo, conCarga, cargarEn, estadoVacio,
+  h, boton, vaciar, toast, toastError, campo, conCarga, cargarEn, estadoVacio, validar, errorFormulario, leerForm,
   modalFormulario, abrirModal, confirmar, pedirTexto, tabla, paginacion, segmentado, tituloSeccion,
   fecha, fechaHora, numero, badgeEstado, badge, icono, debounce, nuevoId, copiar, ROLES,
 } from './ui.js';
@@ -17,6 +17,7 @@ export const secciones = [
   { id: 'temporadas', titulo: 'Temporadas', icono: 'calendario', render: renderTemporadas },
   { id: 'canjes', titulo: 'Canjes', icono: 'ticket', render: renderCanjes },
   { id: 'alertas', titulo: 'Alertas anti-trampa', icono: 'escudo', render: renderAlertas },
+  { id: 'correo', titulo: 'Correo', icono: 'correo', render: renderCorreo },
 ];
 
 const POR_PAGINA = 25;
@@ -1019,3 +1020,123 @@ function renderAlertas(main) {
   lista.reiniciar();
 }
 
+/* ================================================================ Correo */
+
+// Cuenta desde la que salen los códigos de "¿Olvidaste tu contraseña?". Solo la administración la ve y la cambia;
+// la contraseña de aplicación nunca vuelve del servidor (solo se informa si hay una guardada).
+const LINK_APP_PASSWORDS = 'https://myaccount.google.com/apppasswords';
+const LINK_DOS_PASOS = 'https://myaccount.google.com/signinoptions/two-step-verification';
+
+function renderCorreo(main, ctx) {
+  const zona = h('div', {});
+  main.append(
+    tituloSeccion('Correo', 'La cuenta de email desde la que la plataforma envía el código a quien se olvidó la contraseña. Solo la administración puede ver y cambiar esto.'),
+    zona);
+
+  const enlace = (href, texto) => h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, texto);
+
+  function guia() {
+    return h('section', { class: 'tarjeta guia-correo' },
+      h('h2', {}, 'Cómo conectar un Gmail (paso a paso)'),
+      h('p', { class: 'texto-2' }, 'Google no deja usar la contraseña normal de la cuenta: hay que crear una "contraseña de aplicación" de 16 letras. Se hace una sola vez y lleva unos 5 minutos.'),
+      h('ol', { class: 'pasos-instalacion' },
+        h('li', {}, h('strong', {}, 'Elegí la cuenta de Gmail. '), 'Conviene una cuenta solo para la plataforma (por ejemplo, jujuypass@gmail.com), así los usuarios no ven tu email personal. Iniciá sesión con esa cuenta en el navegador.'),
+        h('li', {}, h('strong', {}, 'Activá la verificación en 2 pasos. '), 'Entrá a ', enlace(LINK_DOS_PASOS, 'Verificación en 2 pasos'), ' (Cuenta de Google → Seguridad) y seguí los pasos con tu celular. Sin esto, Google no muestra la opción del paso siguiente.'),
+        h('li', {}, h('strong', {}, 'Creá la contraseña de aplicación. '), 'Abrí ', enlace(LINK_APP_PASSWORDS, 'Contraseñas de aplicaciones'), ', escribí un nombre como "Jujuy Pass" y tocá ', h('em', {}, 'Crear'), '.'),
+        h('li', {}, h('strong', {}, 'Copiá las 16 letras. '), 'Google las muestra en 4 grupos (', h('code', {}, 'abcd efgh ijkl mnop'), ') una sola vez. Si cerrás la ventana sin copiarlas, borrala y creá otra.'),
+        h('li', {}, h('strong', {}, 'Pegalas en este formulario. '), 'Escribí el Gmail en "Email de la cuenta", pegá las 16 letras en "Contraseña de aplicación" (los espacios no importan), dejá tildado "Enviar los códigos desde esta cuenta" y tocá ', h('em', {}, 'Guardar'), '.'),
+        h('li', {}, h('strong', {}, 'Probá que funcione. '), 'Tocá ', h('em', {}, 'Enviar email de prueba'), ' y revisá la bandeja de entrada (y la carpeta Spam). Si llegó, listo: desde ahora "¿Olvidaste tu contraseña?" funciona en la web y en la app.')),
+      h('h3', {}, 'Si algo falla'),
+      h('ul', {},
+        h('li', {}, h('strong', {}, '"Rechazó el usuario o la contraseña": '), 'pegaste la contraseña normal en vez de la de aplicación, o el Gmail está mal escrito. Creá una contraseña de aplicación nueva y guardala de nuevo.'),
+        h('li', {}, h('strong', {}, 'No aparece "Contraseñas de aplicaciones": '), 'falta activar la verificación en 2 pasos, o es una cuenta de trabajo o de escuela donde el administrador lo bloqueó. Usá un Gmail común.'),
+        h('li', {}, h('strong', {}, 'Dejó de funcionar de un día para otro: '), 'si cambiás la contraseña de la cuenta de Google, Google borra las contraseñas de aplicación. Creá una nueva y guardala acá.'),
+        h('li', {}, h('strong', {}, 'Los emails llegan a Spam: '), 'pediles a los usuarios que revisen esa carpeta. Gmail permite unos 500 envíos por día, de sobra para esto.'),
+        h('li', {}, h('strong', {}, 'Otro proveedor (no Gmail): '), 'en "Opciones avanzadas" cargá el servidor SMTP y el puerto que te indique tu proveedor (465 con SSL o 587 con STARTTLS).')));
+  }
+
+  function estado(c) {
+    let b;
+    if (c.habilitado) b = badge('Funcionando', 'badge-ok');
+    else if (c.usuario) b = badge('Desactivado', 'badge-neutro');
+    else b = badge('Sin configurar', 'badge-pendiente');
+    let detalle;
+    if (c.habilitado && c.origen === 'servidor') detalle = 'Se usa la cuenta cargada en el servidor. Si guardás una acá, pasa a usarse esta.';
+    else if (c.habilitado) detalle = `Los códigos salen desde ${c.usuario}.`;
+    else if (c.usuario) detalle = 'La cuenta está guardada pero no se usa. Tildá "Enviar los códigos desde esta cuenta" y guardá.';
+    else detalle = 'Mientras no haya una cuenta, a quien se olvide la contraseña se le pide que contacte a la administración.';
+    return h('div', { class: 'estado-correo mb-2' }, b, h('span', { class: 'texto-2' }, detalle),
+      c.actualizado_en ? h('span', { class: 'texto-chico texto-2' }, `Último cambio: ${fechaHora(c.actualizado_en)}`) : null);
+  }
+
+  function formulario(c) {
+    const guardada = !!c.password_guardada;
+    const fUsuario = campo({ etiqueta: 'Email de la cuenta', nombre: 'usuario', tipo: 'email', requerido: true, valor: c.usuario,
+      atributos: { autocomplete: 'off', placeholder: 'jujuypass@gmail.com' } });
+    const fPass = campo({ etiqueta: 'Contraseña de aplicación', nombre: 'password', tipo: 'password', requerido: !guardada,
+      ayuda: guardada ? 'Ya hay una guardada. Dejalo vacío para no cambiarla.' : 'Las 16 letras que te dio Google (no la contraseña normal).',
+      atributos: { autocomplete: 'new-password', placeholder: guardada ? '•••• guardada ••••' : 'abcd efgh ijkl mnop', maxlength: '200' } });
+    const fActivo = campo({ etiqueta: 'Enviar los códigos desde esta cuenta', nombre: 'activo', tipo: 'checkbox', valor: c.usuario ? c.activo : true });
+    const fHost = campo({ etiqueta: 'Servidor SMTP', nombre: 'host', requerido: true, valor: c.host || 'smtp.gmail.com',
+      atributos: { autocomplete: 'off', pattern: '[A-Za-z0-9.\\-]+', 'data-mensaje-patron': 'Solo letras, números, puntos y guiones (ej.: smtp.gmail.com).' } });
+    const fPuerto = campo({ etiqueta: 'Puerto', nombre: 'puerto', tipo: 'number', requerido: true, valor: c.puerto || 465,
+      ayuda: '465 (SSL) o 587 (STARTTLS). Para Gmail dejá 465.', atributos: { min: '1', max: '65535', step: '1' } });
+    const fRemitente = campo({ etiqueta: 'Remitente', nombre: 'remitente', tipo: 'email', opcional: true, valor: c.remitente || '',
+      ayuda: 'Solo si tu proveedor lo permite. Si lo dejás vacío, se usa el email de la cuenta.' });
+    const avanzadas = h('details', {}, h('summary', {}, 'Opciones avanzadas (otro proveedor)'), fHost, fPuerto, fRemitente);
+    if (c.host && c.host !== 'smtp.gmail.com') avanzadas.open = true;
+
+    const bGuardar = boton('Guardar', { clase: 'btn-primario', icono: 'check', tipo: 'submit' });
+    const bProbar = boton('Enviar email de prueba', { icono: 'correo' });
+    bProbar.disabled = !c.habilitado;
+    if (!c.habilitado) bProbar.title = 'Primero guardá una cuenta activa.';
+    const bQuitar = c.usuario && c.origen !== 'servidor' ? boton('Quitar cuenta', { clase: 'btn-peligro', icono: 'basura' }) : null;
+    const form = h('form', { class: 'form-correo', novalidate: true },
+      fUsuario, fPass, fActivo, avanzadas, h('div', { class: 'acciones' }, bGuardar, bProbar, bQuitar));
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorFormulario(form, null);
+      if (avanzadas && !avanzadas.open && [fHost, fPuerto, fRemitente].some((f) => !f.control.checkValidity())) avanzadas.open = true;
+      if (!validar(form)) return;
+      const d = leerForm(form);
+      const cuerpo = { usuario: d.usuario, host: d.host, puerto: d.puerto, activo: d.activo, remitente: d.remitente || null };
+      if (d.password) cuerpo.password = d.password;
+      await conCarga(bGuardar, async () => {
+        try {
+          const r = await put('/admin/correo', cuerpo);
+          toast(r.habilitado ? 'Cuenta guardada. Ahora mandate un email de prueba.' : 'Cuenta guardada (desactivada).', 'ok');
+          mostrar(r);
+        } catch (err) { errorFormulario(form, err); }
+      });
+    });
+
+    bProbar.addEventListener('click', () => modalFormulario({
+      titulo: 'Enviar email de prueba',
+      textoEnviar: 'Enviar', iconoEnviar: 'correo',
+      campos: [campo({ etiqueta: 'Enviar a', nombre: 'destino', tipo: 'email', requerido: true, valor: ctx.usuario()?.email || '',
+        ayuda: 'Puede tardar unos segundos. Si no llega, revisá Spam.' })],
+      enviar: async (datos) => {
+        const r = await post('/admin/correo/probar', { destino: datos.destino });
+        toast(`Email de prueba enviado a ${r.destino}. Revisá la bandeja (y Spam).`, 'ok', 8000);
+      },
+    }));
+
+    bQuitar?.addEventListener('click', async () => {
+      const ok = await confirmar({ titulo: '¿Quitar la cuenta de correo?', peligro: true, textoConfirmar: 'Quitar',
+        mensaje: 'Se dejan de enviar los códigos para recuperar la contraseña hasta que cargues otra cuenta.' });
+      if (!ok) return;
+      try { mostrar(await del('/admin/correo')); toast('Cuenta quitada.', 'ok'); } catch (err) { toastError(err); }
+    });
+    return form;
+  }
+
+  function mostrar(c) {
+    vaciar(zona);
+    zona.append(h('div', { class: 'dos-columnas' },
+      h('section', { class: 'tarjeta' }, h('h2', {}, 'Cuenta de envío'), estado(c), formulario(c)),
+      guia()));
+  }
+
+  cargarEn(zona, () => get('/admin/correo'), mostrar, 'Cargando la cuenta de correo…');
+}

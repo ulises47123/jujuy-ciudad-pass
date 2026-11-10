@@ -84,7 +84,7 @@ class Config:
 
     # Recuperación de contraseña por email (SMTP). Sin smtp_host la función queda deshabilitada.
     smtp_host: str = ""
-    smtp_puerto: int = 587
+    smtp_puerto: int = 465
     smtp_usuario: str = ""
     smtp_password: str = ""
     smtp_remitente: str = ""
@@ -97,10 +97,6 @@ class Config:
     @property
     def es_prod(self) -> bool:
         return self.entorno == "prod"
-
-    @property
-    def correo_habilitado(self) -> bool:
-        return bool(self.smtp_host)
 
 
 def cargar_config() -> Config:
@@ -134,7 +130,7 @@ def cargar_config() -> Config:
         fallos_max_24h=_int("JCP_FALLOS_MAX_24H", 3),
         dispositivo_max_cuentas=_int("JCP_DISPOSITIVO_MAX_CUENTAS", 3),
         smtp_host=_str("JCP_SMTP_HOST", ""),
-        smtp_puerto=_int("JCP_SMTP_PUERTO", 587),
+        smtp_puerto=_int("JCP_SMTP_PUERTO", 465),
         smtp_usuario=_str("JCP_SMTP_USUARIO", ""),
         smtp_password=os.environ.get("JCP_SMTP_PASSWORD", ""),
         smtp_remitente=_str("JCP_SMTP_REMITENTE", ""),

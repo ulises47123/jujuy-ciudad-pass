@@ -275,3 +275,53 @@ class TemporadaPatch(Entrada):
 
 class AnularCanjeEntrada(Entrada):
     devolver_puntos: bool = False
+
+
+# ------------------------------------------------------------------ correo (panel admin)
+_HOST_RE = re.compile(r"^[A-Za-z0-9.-]{1,200}$")
+
+
+class CorreoEntrada(Entrada):
+    """Cuenta SMTP para enviar los códigos. password vacía o ausente = conservar la guardada."""
+
+    host: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)] = "smtp.gmail.com"
+    puerto: int = Field(default=465, ge=1, le=65535)
+    usuario: str
+    password: Annotated[str, StringConstraints(max_length=200)] | None = None
+    remitente: str | None = None
+    activo: bool = True
+
+    @field_validator("host")
+    @classmethod
+    def _host(cls, v: str) -> str:
+        if not _HOST_RE.match(v):
+            raise ValueError("servidor inválido")
+        return v.lower()
+
+    @field_validator("usuario")
+    @classmethod
+    def _usuario(cls, v: str) -> str:
+        return _validar_email(v)
+
+    @field_validator("remitente")
+    @classmethod
+    def _remitente(cls, v: str | None) -> str | None:
+        v = (v or "").strip()
+        return _validar_email(v) if v else None
+
+    @field_validator("password")
+    @classmethod
+    def _password(cls, v: str | None) -> str | None:
+        # Gmail muestra la contraseña de aplicación en grupos ("abcd efgh ijkl mnop"): los espacios no van.
+        v = "".join((v or "").split())
+        return v or None
+
+
+class ProbarCorreoEntrada(Entrada):
+    destino: str | None = None
+
+    @field_validator("destino")
+    @classmethod
+    def _destino(cls, v: str | None) -> str | None:
+        v = (v or "").strip()
+        return _validar_email(v) if v else None

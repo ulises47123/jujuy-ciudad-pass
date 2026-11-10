@@ -10,17 +10,19 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import serializar, tiempo
+from .. import correo, serializar, tiempo
 from ..db import escritura, obtener_db
 from ..errores import ErrorAPI, datos_invalidos, no_encontrado
 from ..esquemas import (
     AnularCanjeEntrada,
     BeneficioAdminEntrada,
     BeneficioAdminPatch,
+    CorreoEntrada,
     LugarEntrada,
     LugarPatch,
     PreguntaEntrada,
     PreguntaPatch,
+    ProbarCorreoEntrada,
     RechazoEntrada,
     TemporadaEntrada,
     TemporadaPatch,
@@ -31,6 +33,7 @@ from ..modelos import (
     Alerta,
     Beneficio,
     Canje,
+    ConfiguracionCorreo,
     Lugar,
     MovimientoPuntos,
     Negocio,
@@ -501,3 +504,70 @@ def resolver_alerta(alerta_id: int, auth: Autenticado = Depends(solo_admin), db:
             a.resuelta_en = tiempo.ahora()
             a.resuelta_por = auth.usuario.id
     return serializar.alerta(a)
+
+
+# ------------------------------------------------------------------ correo (recuperar contraseña)
+def _estado_correo(db: Session) -> dict:
+    fila = db.get(ConfiguracionCorreo, 1)
+    vigente = correo.ajustes_vigentes(db)
+    base = {"habilitado": vigente is not None, "origen": vigente.origen if vigente else None}
+    if fila is not None:
+        return {**base, "host": fila.host, "puerto": fila.puerto, "usuario": fila.usuario,
+                "remitente": fila.remitente, "activo": fila.activo, "password_guardada": bool(fila.password),
+                "actualizado_en": tiempo.iso(fila.actualizado_en)}
+    if vigente is not None:  # configurado por variables de entorno del servidor
+        return {**base, "host": vigente.host, "puerto": vigente.puerto, "usuario": vigente.usuario,
+                "remitente": vigente.remitente or None, "activo": True, "password_guardada": bool(vigente.password),
+                "actualizado_en": None}
+    return {**base, "host": "smtp.gmail.com", "puerto": 465, "usuario": "", "remitente": None, "activo": False,
+            "password_guardada": False, "actualizado_en": None}
+
+
+@router.get("/correo")
+def ver_correo(auth: Autenticado = Depends(solo_admin), db: Session = Depends(obtener_db)):
+    """Cuenta de correo para los códigos de recuperación. Nunca devuelve la contraseña."""
+    return _estado_correo(db)
+
+
+@router.put("/correo")
+def guardar_correo(datos: CorreoEntrada, auth: Autenticado = Depends(solo_admin), db: Session = Depends(obtener_db)):
+    with escritura(db):
+        fila = db.get(ConfiguracionCorreo, 1)
+        password = datos.password or (fila.password if fila is not None else "")
+        if not password:
+            raise datos_invalidos("Falta la contraseña de aplicación.")
+        if fila is None:
+            fila = ConfiguracionCorreo(id=1)
+            db.add(fila)
+        fila.host, fila.puerto, fila.usuario = datos.host, datos.puerto, datos.usuario
+        fila.password, fila.remitente, fila.activo = password, datos.remitente, datos.activo
+        fila.actualizado_en, fila.actualizado_por_id = tiempo.ahora(), auth.usuario.id
+    log.info("Admin id=%s guardó la cuenta de correo (%s, activo=%s)", auth.usuario.id, datos.usuario, datos.activo)
+    return _estado_correo(db)
+
+
+@router.delete("/correo")
+def borrar_correo(auth: Autenticado = Depends(solo_admin), db: Session = Depends(obtener_db)):
+    with escritura(db):
+        fila = db.get(ConfiguracionCorreo, 1)
+        if fila is not None:
+            db.delete(fila)
+    log.info("Admin id=%s borró la cuenta de correo", auth.usuario.id)
+    return _estado_correo(db)
+
+
+@router.post("/correo/probar")
+def probar_correo(datos: ProbarCorreoEntrada, auth: Autenticado = Depends(solo_admin),
+                  db: Session = Depends(obtener_db)):
+    """Envía un email de prueba con la cuenta guardada (por defecto, al email del admin)."""
+    ajustes = correo.ajustes_vigentes(db)
+    if ajustes is None:
+        raise ErrorAPI(409, "CORREO_NO_CONFIGURADO", "Primero guardá y activá la cuenta de correo.")
+    destino = datos.destino or auth.usuario.email
+    try:
+        correo.enviar(ajustes, correo.mensaje_prueba(ajustes, destino))
+    except correo.ErrorCorreo as e:
+        log.warning("Prueba de correo fallida: %s", e)
+        raise ErrorAPI(502, "CORREO_FALLO", str(e)) from e
+    log.info("Admin id=%s envió un correo de prueba a %s", auth.usuario.id, destino)
+    return {"ok": True, "destino": destino}

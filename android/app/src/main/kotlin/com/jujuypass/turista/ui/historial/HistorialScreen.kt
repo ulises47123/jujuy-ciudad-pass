@@ -55,7 +55,11 @@ fun HistorialScreen() {
                 item {
                     Surface(color = Paleta.TurquesaClaro, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            stringResource(R.string.historial_resumen, lista.size, lista.sumOf { it.puntos }),
+                            stringResource(
+                                R.string.historial_resumen,
+                                pluralStringResource(R.plurals.lugares_visitados, lista.size, lista.size),
+                                lista.sumOf { it.puntos }.let { pluralStringResource(R.plurals.puntos_ganados, it, it) },
+                            ),
                             Modifier.padding(16.dp),
                             color = Paleta.Turquesa,
                             style = MaterialTheme.typography.titleSmall,

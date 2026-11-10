@@ -73,7 +73,6 @@
     <!-- Misiones / mapa -->
     <string name="hola_nombre">¡Hola, %1$s!</string>
     <string name="puntos_y_rango">%1$d puntos · %2$s</string>
-    <string name="misiones_progreso">Visitaste %1$d de %2$d lugares</string>
     <string name="misiones_vacio">Todavía no hay lugares para visitar</string>
     <string name="misiones_vacio_detalle">Deslizá hacia abajo para actualizar más tarde.</string>
     <string name="aviso_permiso_distancias">Activá la ubicación para ver a qué distancia estás de cada lugar.</string>
@@ -162,7 +161,7 @@
 
     <!-- Historial / recomendaciones -->
     <string name="historial">Historial de visitas</string>
-    <string name="historial_resumen">%1$d lugares visitados · %2$d puntos ganados</string>
+    <string name="historial_resumen">%1$s · %2$s</string>
     <string name="historial_vacio">Todavía no visitaste ningún lugar</string>
     <string name="historial_vacio_detalle">Andá a Misiones, elegí un lugar y tocá “Estoy aquí” cuando llegues.</string>
     <string name="recomendaciones">Recomendaciones de residentes</string>
@@ -183,6 +182,22 @@
     <string name="cerrar_sesion_confirmar">¿Querés cerrar la sesión en este teléfono?</string>
 
     <!-- Plurales -->
+    <!-- Cantidad según el total de lugares: "Visitaste 1 de 1 lugar" / "Visitaste 2 de 5 lugares" -->
+    <plurals name="misiones_progreso">
+        <item quantity="one">Visitaste %1$d de %2$d lugar</item>
+        <item quantity="many">Visitaste %1$d de %2$d lugares</item>
+        <item quantity="other">Visitaste %1$d de %2$d lugares</item>
+    </plurals>
+    <plurals name="lugares_visitados">
+        <item quantity="one">%1$d lugar visitado</item>
+        <item quantity="many">%1$d lugares visitados</item>
+        <item quantity="other">%1$d lugares visitados</item>
+    </plurals>
+    <plurals name="puntos_ganados">
+        <item quantity="one">%1$d punto ganado</item>
+        <item quantity="many">%1$d puntos ganados</item>
+        <item quantity="other">%1$d puntos ganados</item>
+    </plurals>
     <plurals name="puntos_cantidad">
         <item quantity="one">%1$d punto</item>
         <item quantity="many">%1$d puntos</item>

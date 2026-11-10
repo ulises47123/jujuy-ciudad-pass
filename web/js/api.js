@@ -115,6 +115,7 @@ export async function api(metodo, ruta, cuerpo, opciones = {}) {
 export const get = (ruta, consulta, op = {}) => api('GET', ruta, undefined, { ...op, consulta });
 export const post = (ruta, cuerpo, op) => api('POST', ruta, cuerpo, op);
 export const patch = (ruta, cuerpo, op) => api('PATCH', ruta, cuerpo, op);
+export const put = (ruta, cuerpo, op) => api('PUT', ruta, cuerpo, op);
 export const del = (ruta, op) => api('DELETE', ruta, undefined, op);
 
 /**

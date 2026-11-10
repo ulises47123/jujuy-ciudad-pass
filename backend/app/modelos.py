@@ -256,3 +256,23 @@ class IntentoLogin(Base):
     ip: Mapped[str] = mapped_column(String(64))
     exito: Mapped[bool] = mapped_column(Boolean, default=False)
     creado_en: Mapped[datetime] = mapped_column(DateTime, default=ahora)
+
+
+class ConfiguracionCorreo(Base):
+    """Cuenta SMTP cargada por el admin desde el panel (una sola fila, id=1).
+
+    La contraseña de aplicación se guarda tal cual porque hay que mandársela al servidor de correo; la API nunca la
+    devuelve (solo indica si hay una guardada).
+    """
+
+    __tablename__ = "configuracion_correo"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    host: Mapped[str] = mapped_column(String(200))
+    puerto: Mapped[int] = mapped_column(Integer, default=465)
+    usuario: Mapped[str] = mapped_column(String(254))
+    password: Mapped[str] = mapped_column(String(200))
+    remitente: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    activo: Mapped[bool] = mapped_column(Boolean, default=True)
+    actualizado_en: Mapped[datetime] = mapped_column(DateTime, default=ahora)
+    actualizado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"), nullable=True)

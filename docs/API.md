@@ -196,7 +196,8 @@ Categorías: `Gastronomía`, `Historia`, `Naturaleza`, `Cultura`, `Paseo`, `Comp
 `intentos_visita` (usuario, lugar, pregunta, orden_opciones JSON, vence_en, estado, lat/lon/fecha para viaje imposible),
 `visitas` (UNIQUE usuario_id+lugar_id), `beneficios` (negocio_id, estado, activo, stock, dias_validez),
 `canjes` (codigo UNIQUE), `movimientos_puntos` (usuario, delta, tipo, referencia — auditoría de todo cambio de saldo),
-`recomendaciones`, `temporadas`, `alertas`, `intentos_login` (para rate limit persistente opcional).
+`recomendaciones`, `temporadas`, `alertas`, `intentos_login` (para rate limit persistente opcional),
+`recuperaciones_password` (hash del código), `configuracion_correo` (cuenta SMTP cargada desde el panel).
 Todas con `creado_en`. Borrados siempre suaves para lugares/preguntas/beneficios.
 
 ## 5. Ejecución y configuración
@@ -227,13 +228,28 @@ Todas con `creado_en`. Borrados siempre suaves para lugares/preguntas/beneficios
 - Documentación interactiva en `/api/v1/docs` y `/api/v1/openapi.json`, solo con `JCP_ENTORNO=dev`.
 
 **Recuperar contraseña**
-- Requiere SMTP (`JCP_SMTP_HOST`, `JCP_SMTP_PUERTO` 587/465, `JCP_SMTP_USUARIO`, `JCP_SMTP_PASSWORD`,
-  `JCP_SMTP_REMITENTE`). Sin `JCP_SMTP_HOST`, `/auth/recuperar` → 503 `RECUPERACION_NO_DISPONIBLE`.
+- Requiere una cuenta SMTP. La carga el admin desde el panel (sección **Correo**, ver abajo); si nunca se cargó una,
+  se usan las variables `JCP_SMTP_HOST`, `JCP_SMTP_PUERTO` (465 SSL por defecto, o 587 STARTTLS), `JCP_SMTP_USUARIO`, `JCP_SMTP_PASSWORD`,
+  `JCP_SMTP_REMITENTE`. Sin ninguna (o con la del panel desactivada), `/auth/recuperar` → 503
+  `RECUPERACION_NO_DISPONIBLE`.
 - Código: 6 dígitos, vence en `JCP_RECUPERACION_DURACION_MIN` (15), se guarda solo su hash, un solo código vigente por
   usuario. Máx. `JCP_RECUPERACION_MAX_INTENTOS` (5) intentos por código; luego hay que pedir otro.
 - Límite de pedidos: `JCP_RECUPERACION_MAX_HORA` (3) por email y 20 por IP por hora → 429 `DEMASIADOS_INTENTOS`.
 - Código incorrecto o vencido → 400 `CODIGO_INVALIDO` (`datos.intentos_restantes` si el código existía).
   Cuentas bloqueadas no reciben código.
+
+**Cuenta de correo (solo admin)** — `/api/v1/admin/correo`
+| Método | Ruta | Cuerpo | Respuesta |
+|---|---|---|---|
+| GET | `/admin/correo` | — | `{habilitado, origen: "panel"\|"servidor"\|null, host, puerto, usuario, remitente, activo, password_guardada, actualizado_en}` |
+| PUT | `/admin/correo` | `{usuario, password?, host="smtp.gmail.com", puerto=465, remitente?, activo=true}` | igual que GET |
+| DELETE | `/admin/correo` | — | igual que GET (vuelve a las variables de entorno, si hay) |
+| POST | `/admin/correo/probar` | `{destino?}` (por defecto, el email del admin) | `{ok: true, destino}` |
+- La contraseña **nunca** se devuelve. En el PUT, `password` vacía o ausente conserva la guardada (la primera vez es
+  obligatoria → 422). Se quitan los espacios (Gmail la muestra en grupos de 4).
+- `probar` envía en el momento: 409 `CORREO_NO_CONFIGURADO` si no hay cuenta activa; 502 `CORREO_FALLO` con un mensaje
+  en castellano si el servidor SMTP rechaza la conexión o el login.
+- La contraseña se guarda en la tabla `configuracion_correo` (una fila) porque hay que mandársela al servidor SMTP.
 
 **Sesiones**
 - Un token Bearer solo es válido si la sesión se creó con `cliente=app`; la cookie solo si se creó con `cliente=web`.

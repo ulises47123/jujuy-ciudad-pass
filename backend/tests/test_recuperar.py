@@ -18,7 +18,7 @@ API = "/api/v1"
 @pytest.fixture
 def enviados(monkeypatch):
     lista = []
-    monkeypatch.setattr(correo, "enviar_codigo", lambda cfg, destino, nombre, codigo: lista.append((destino, codigo)))
+    monkeypatch.setattr(correo, "enviar_codigo", lambda ajustes, destino, nombre, codigo, minutos: lista.append((destino, codigo)))
     return lista
 
 

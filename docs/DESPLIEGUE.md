@@ -217,7 +217,12 @@ web con ese email y contraseña. Desde el panel, el admin crea los usuarios de n
 ## 5 bis. Activar "¿Olvidaste tu contraseña?" (envío de emails)
 
 La recuperación de contraseña manda un código por email. Necesita una cuenta de correo que envíe los mensajes.
-Con Gmail:
+
+**Forma recomendada: desde el panel web.** Entrá como admin → **Correo**. Ahí están los pasos para sacar la
+contraseña de aplicación de Gmail, el formulario para cargarla y el botón **Enviar email de prueba**. No hace falta
+tocar el servidor ni reiniciar nada. Solo la administración ve esa sección.
+
+Alternativa (por consola, para quien prefiere no guardar la cuenta en la base): con Gmail,
 
 1. En la cuenta de Gmail que va a enviar, activá la **verificación en 2 pasos** (myaccount.google.com → Seguridad).
 2. Entrá a **myaccount.google.com/apppasswords**, creá una contraseña de aplicación llamada "Jujuy Pass" y copiá
@@ -225,12 +230,17 @@ Con Gmail:
 3. En el servidor, agregá al final de `/etc/jujuy-pass/jujuy-pass.env`:
    ```
    JCP_SMTP_HOST=smtp.gmail.com
-   JCP_SMTP_PUERTO=587
+   JCP_SMTP_PUERTO=465
    JCP_SMTP_USUARIO=tu-cuenta@gmail.com
    JCP_SMTP_PASSWORD=las16letras
    JCP_SMTP_REMITENTE=tu-cuenta@gmail.com
    ```
 4. Reiniciá el servicio: `sudo systemctl restart jujuy-pass`.
+
+Si se carga una cuenta desde el panel, esa tiene prioridad sobre las variables de entorno.
+
+**Puerto:** 465 (SSL) es el valor por defecto; 587 (STARTTLS) también funciona. Desde el servidor de producción
+se verificó que Gmail responde por los dos. El puerto 25 no se usa.
 
 Sin esta configuración, "¿Olvidaste tu contraseña?" avisa que hay que pedirle a la administración una contraseña
 temporal (Panel admin → Usuarios → Resetear contraseña).

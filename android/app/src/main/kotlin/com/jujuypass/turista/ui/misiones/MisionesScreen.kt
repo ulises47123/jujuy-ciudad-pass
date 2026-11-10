@@ -87,7 +87,7 @@ private fun ResumenUsuario(usuario: Usuario?, visitados: Int, total: Int) {
             }
             if (total > 0) {
                 Spacer(Modifier.height(4.dp))
-                Text(stringResource(R.string.misiones_progreso, visitados, total), color = Paleta.TerracotaClaro)
+                Text(pluralStringResource(R.plurals.misiones_progreso, total, visitados, total), color = Paleta.TerracotaClaro)
             }
         }
     }

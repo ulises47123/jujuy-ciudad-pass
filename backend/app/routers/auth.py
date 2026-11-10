@@ -194,7 +194,8 @@ def _codigo_invalido(datos: dict | None = None) -> ErrorAPI:
 def recuperar(datos: RecuperarEntrada, request: Request, tareas: BackgroundTasks, db: Session = Depends(obtener_db)):
     """Pide un código por email. Responde lo mismo exista o no la cuenta (no revela qué emails están registrados)."""
     cfg = obtener_config()
-    if not cfg.correo_habilitado:
+    ajustes = correo.ajustes_vigentes(db)
+    if ajustes is None:
         raise ErrorAPI(503, "RECUPERACION_NO_DISPONIBLE",
                        "Por ahora no podemos enviar emails. Pedile a la administración que te genere una contraseña temporal.")
     lims = limitadores()
@@ -217,7 +218,7 @@ def recuperar(datos: RecuperarEntrada, request: Request, tareas: BackgroundTasks
                 usuario_id=u.id, codigo_hash=_hash_codigo(u.id, codigo),
                 vence_en=tiempo.ahora() + timedelta(minutes=cfg.recuperacion_duracion_min),
                 intentos=0, usado=False, creado_en=tiempo.ahora()))
-        tareas.add_task(correo.enviar_codigo, cfg, u.email, u.nombre, codigo)
+        tareas.add_task(correo.enviar_codigo, ajustes, u.email, u.nombre, codigo, cfg.recuperacion_duracion_min)
         log.info("Código de recuperación generado para usuario id=%s", u.id)
     return {"ok": True, "mensaje": MENSAJE_RECUPERAR}
 
