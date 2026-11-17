@@ -19,3 +19,12 @@ android/.kotlin/
 # Varios
 node_modules/
 .idea/
+# Secretos y archivos personales (no subir)
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.pem
+id_rsa*
+pruevas.txt
